@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (tipos, lint, formato, testes, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Valores fictícios só para o build; nenhum segredo real no CI.
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder_key
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test:coverage
+      - run: npm run build
+      - name: Auditoria de dependências
+        run: npm audit --omit=dev --audit-level=high
+
+  database:
+    name: Banco (migrações e testes de RLS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Subir banco local
+        run: supabase db start
+      - name: Testes de isolamento (pgTAP)
+        run: supabase test db
+      - name: Tipos gerados estão atualizados
+        run: |
+          supabase gen types typescript --local --schema public > /tmp/database.types.ts
+          cp /tmp/database.types.ts src/lib/supabase/generated.check.ts
+          npx prettier --write src/lib/supabase/generated.check.ts > /dev/null
+          diff -u src/lib/supabase/database.types.ts src/lib/supabase/generated.check.ts || (echo "::error::Rode npm run db:types e versione o resultado." && exit 1)
