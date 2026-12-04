@@ -9,6 +9,7 @@ import { ArchiveButton } from "@/ui/archive-button";
 import { Disclosure } from "@/ui/disclosure";
 import { ActionForm, FormField, SubmitButton } from "@/ui/form/action-form";
 import { PageHeader } from "@/ui/page-header";
+import { EmptyState } from "@/ui/empty-state";
 
 export const metadata: Metadata = { title: "Serviços" };
 
@@ -94,7 +95,7 @@ export default async function ServicosPage() {
       </p>
 
       <section aria-label="Serviços ativos" className="space-y-3">
-        {active.length === 0 && <p className="text-sm text-ink-muted">Nenhum serviço ainda. Comece pelo principal.</p>}
+        {active.length === 0 && <EmptyState>Nenhum serviço ainda. Comece pelo principal.</EmptyState>}
         <ul className="space-y-3">
           {active.map((service) => (
             <li key={service.id}>

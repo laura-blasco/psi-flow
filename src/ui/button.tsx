@@ -5,9 +5,9 @@ import { cn } from "./cn";
 type Variant = "primary" | "soft" | "ghost";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-brand text-on-brand shadow-raised-sm hover:bg-brand-strong active:shadow-inset",
-  soft: "bg-surface text-brand shadow-raised-sm hover:text-brand-strong active:shadow-inset",
-  ghost: "text-ink-muted hover:text-ink",
+  primary: "bg-brand text-on-brand shadow-brand hover:-translate-y-0.5 hover:bg-brand-strong",
+  soft: "bg-surface-raised text-brand shadow-raised-sm hover:-translate-y-0.5 hover:text-brand-strong hover:shadow-raised",
+  ghost: "text-ink-muted hover:bg-white/50 hover:text-ink",
 };
 
 export function Button({
@@ -20,7 +20,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-5 text-sm font-semibold transition-all duration-200 ease-out select-none active:translate-y-0 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60",
         variants[variant],
         className,
       )}

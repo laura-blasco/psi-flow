@@ -64,7 +64,10 @@ export function ActionForm({
     <form ref={ref} action={formAction} onSubmit={onSubmit} noValidate className={className} {...props}>
       <FormCtx.Provider value={{ state, pending }}>
         {state.error && (
-          <p role="alert" className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
+          <p
+            role="alert"
+            className="mb-4 rounded-2xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger motion-safe:animate-surgir"
+          >
             {state.error}
           </p>
         )}
@@ -73,9 +76,9 @@ export function ActionForm({
           <p
             key={state.savedAt}
             role="status"
-            className="mt-3 flex items-center gap-2 text-sm font-medium text-positive"
+            className="mt-3 flex items-center gap-2 text-sm font-medium text-positive motion-safe:animate-surgir"
           >
-            <CheckCircle2 aria-hidden className="size-4" />
+            <CheckCircle2 aria-hidden className="size-4 motion-safe:animate-pulinho" />
             {state.message}
           </p>
         )}
