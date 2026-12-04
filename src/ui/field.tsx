@@ -1,6 +1,7 @@
 import type { InputHTMLAttributes, ReactNode } from "react";
 
 import { cn } from "./cn";
+import { inputBase, inputError } from "./input-styles";
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   label: string;
@@ -27,11 +28,7 @@ export function Field({ label, name, error, hint, endAdornment, className, id, .
           name={name}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={cn(
-            "min-h-11 w-full rounded-xl bg-surface px-4 text-base text-ink shadow-inset outline-none placeholder:text-ink-muted/70",
-            endAdornment ? "pr-12" : undefined,
-            error && "ring-2 ring-danger",
-          )}
+          className={cn(inputBase, "px-4", endAdornment ? "pr-12" : undefined, error && inputError)}
           {...props}
         />
         {endAdornment ? <div className="absolute inset-y-0 right-0 flex items-center">{endAdornment}</div> : null}

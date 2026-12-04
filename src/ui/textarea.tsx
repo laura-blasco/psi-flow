@@ -1,6 +1,7 @@
 import type { TextareaHTMLAttributes } from "react";
 
 import { cn } from "./cn";
+import { inputBase, inputError } from "./input-styles";
 
 type TextAreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
   label: string;
@@ -23,10 +24,7 @@ export function TextArea({ label, name, error, hint, className, id, rows = 3, ..
         rows={rows}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={cn(
-          "min-h-11 w-full rounded-xl bg-surface px-4 py-3 text-base text-ink shadow-inset outline-none placeholder:text-ink-muted/70",
-          error && "ring-2 ring-danger",
-        )}
+        className={cn(inputBase, "px-4 py-3", error && inputError)}
         {...props}
       />
       {hint && !error && (

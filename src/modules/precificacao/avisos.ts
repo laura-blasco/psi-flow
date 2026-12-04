@@ -1,4 +1,5 @@
-import { formatPercent } from "./percent";
+import { formatBps } from "@/lib/format/percent";
+
 import type { EntradaSimulador, ResultadoSimulador } from "./simulador";
 
 /**
@@ -9,7 +10,7 @@ export function avisosDoSimulador(e: EntradaSimulador, r: ResultadoSimulador): s
   const avisos: string[] = [];
   if (r.deducoesBp > 3000) {
     avisos.push(
-      `Impostos e taxas somam ${formatPercent(r.deducoesBp)} do que você recebe. O comum fica entre 6% e 20%. Confira os percentuais.`,
+      `Impostos e taxas somam ${formatBps(r.deducoesBp)} do que você recebe. O comum fica entre 6% e 20%. Confira os percentuais.`,
     );
   }
   if (e.minutosPorDia > 12 * 60) {

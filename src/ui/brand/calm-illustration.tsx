@@ -10,13 +10,22 @@ import cerebroMeditando from "./cerebro-meditando.webp";
  * Usa getImageProps em vez de <Image>: o componente injeta um atributo
  * `style`, que a nossa CSP (style-src com nonce) bloqueia.
  */
-export function CalmIllustration({ className, sizes }: { className?: string; sizes: string }) {
+export function CalmIllustration({
+  className,
+  sizes,
+  lazy = false,
+}: {
+  className?: string;
+  sizes: string;
+  /** Use em ilustrações fora da primeira dobra ou escondidas no celular. */
+  lazy?: boolean;
+}) {
   const { props } = getImageProps({
     src: cerebroMeditando,
     alt: "",
     sizes,
-    loading: "eager",
-    fetchPriority: "high",
+    loading: lazy ? "lazy" : "eager",
+    fetchPriority: lazy ? "auto" : "high",
   });
 
   return (
@@ -26,7 +35,7 @@ export function CalmIllustration({ className, sizes }: { className?: string; siz
       style={undefined}
       alt=""
       className={cn(
-        "h-auto w-full [mask-image:radial-gradient(closest-side,black_70%,transparent_100%)] select-none motion-safe:animate-flutuar",
+        "h-auto [mask-image:radial-gradient(closest-side,black_70%,transparent_100%)] select-none motion-safe:animate-flutuar",
         className,
       )}
     />

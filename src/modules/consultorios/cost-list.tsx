@@ -1,6 +1,7 @@
 import { formatBRL } from "@/lib/format/money";
 import type { Tables } from "@/lib/supabase/database.types";
 import { Disclosure } from "@/ui/disclosure";
+import { EmptyState } from "@/ui/empty-state";
 
 import { CostForm } from "./cost-form";
 import { monthlyCostCents } from "./costs";
@@ -10,7 +11,7 @@ type Cost = Pick<Tables<"costs">, "id" | "description" | "amount_cents" | "kind"
 
 export function CostList({ costs, officeId }: { costs: Cost[]; officeId?: string }) {
   if (costs.length === 0) {
-    return <p className="text-sm text-ink-muted">Nenhum custo cadastrado ainda.</p>;
+    return <EmptyState>Nenhum custo cadastrado ainda.</EmptyState>;
   }
   return (
     <ul className="space-y-3">

@@ -1,11 +1,12 @@
-import { cents, parseBRL, type Cents } from "@/lib/format/money";
+import { cents, centsToInput, parseBRL, type Cents } from "@/lib/format/money";
+import { parsePercentToBps } from "@/lib/format/percent";
 
-import { parsePercent } from "./percent";
 import { entradaSimuladorSchema, type CustoFixo, type EntradaSimulador } from "./simulador";
 
 /** O que a pessoa digita na tela, sempre como texto. */
 export type CamposSimulador = {
-  custos: { id: string; rotulo: string; valor: string }[];
+  /** `origem` marca as linhas que vieram do cadastro (consultórios e custos gerais). */
+  custos: { id: string; rotulo: string; valor: string; origem?: CustoFixo["origem"] }[];
   meta: string;
   imposto: string;
   taxas: string;
@@ -39,6 +40,23 @@ export const CAMPOS_INICIAIS: CamposSimulador = {
   ocupacao: "75",
   precoAtual: "",
 };
+
+/**
+ * Campos iniciais com os custos reais do cadastro no lugar do exemplo.
+ * Sem nada cadastrado, mantém o exemplo para a pessoa ver como funciona.
+ */
+export function camposComCustos(linhas: readonly CustoFixo[]): CamposSimulador {
+  if (linhas.length === 0) return CAMPOS_INICIAIS;
+  return {
+    ...CAMPOS_INICIAIS,
+    custos: linhas.map((l, i) => ({
+      id: l.origem.tipo === "consultorio" ? `consultorio-${l.origem.consultorioId}` : `cadastro-${l.origem.tipo}-${i}`,
+      rotulo: l.rotulo,
+      valor: centsToInput(l.valorMensal),
+      origem: l.origem,
+    })),
+  };
+}
 
 function dinheiro(valor: string, vazio: Cents | null = null): Cents | null {
   return valor.trim() === "" ? vazio : parseBRL(valor);
@@ -77,7 +95,7 @@ export function lerCampos(
     .map((item) => ({
       rotulo: item.rotulo.trim() || "Custo sem nome",
       valorMensal: exigir(`custo-${item.id}`, dinheiro(item.valor, cents(0)), "Valor inválido. Ex.: 1.200,00"),
-      origem: { tipo: "manual" },
+      origem: item.origem ?? { tipo: "manual" },
     }));
 
   const precoAtual = dinheiro(c.precoAtual);
@@ -86,15 +104,15 @@ export function lerCampos(
   const bruta = {
     custosFixos,
     metaRendaMensal: exigir("meta", dinheiro(c.meta, cents(0)), "Valor inválido. Ex.: 6.000,00"),
-    impostoBp: exigir("imposto", parsePercent(c.imposto || "0"), "Percentual inválido. Ex.: 6 ou 6,5"),
-    taxasBp: exigir("taxas", parsePercent(c.taxas || "0"), "Percentual inválido. Ex.: 2,9"),
+    impostoBp: exigir("imposto", parsePercentToBps(c.imposto || "0"), "Percentual inválido. Ex.: 6 ou 6,5"),
+    taxasBp: exigir("taxas", parsePercentToBps(c.taxas || "0"), "Percentual inválido. Ex.: 2,9"),
     custoPorSessao: exigir("custoPorSessao", dinheiro(c.custoPorSessao, cents(0)), "Valor inválido. Ex.: 25,00"),
     diasPorSemana: exigir("diasPorSemana", inteiro(c.diasPorSemana), "Use um número inteiro."),
     minutosPorDia: exigir("horasPorDia", parseHoras(c.horasPorDia), "Ex.: 6, 6,5 ou 6:30"),
     duracaoSessaoMin: exigir("duracaoSessao", inteiro(c.duracaoSessao), "Minutos, ex.: 50"),
     intervaloMin: exigir("intervalo", inteiro(c.intervalo || "0"), "Minutos, ex.: 10"),
     semanasPorAno: exigir("semanasPorAno", inteiro(c.semanasPorAno), "Use um número inteiro."),
-    ocupacaoBp: exigir("ocupacao", parsePercent(c.ocupacao), "Percentual inválido. Ex.: 75"),
+    ocupacaoBp: exigir("ocupacao", parsePercentToBps(c.ocupacao), "Percentual inválido. Ex.: 75"),
     ...(precoAtual !== null && precoAtual > 0 ? { precoAtual } : {}),
   };
 

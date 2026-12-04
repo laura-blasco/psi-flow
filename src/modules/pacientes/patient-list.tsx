@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 
 import { matchesQuery } from "./search";
+import { EmptyState } from "@/ui/empty-state";
 
 export type PatientListItem = { id: string; full_name: string; phone: string | null };
 
@@ -15,7 +16,7 @@ export function PatientList({ patients, emptyText }: { patients: PatientListItem
   const visible = patients.filter((p) => matchesQuery(p.full_name, deferred));
 
   if (patients.length === 0) {
-    return <p className="text-sm text-ink-muted">{emptyText}</p>;
+    return <EmptyState>{emptyText}</EmptyState>;
   }
 
   return (
