@@ -15,6 +15,7 @@ const DEFAULT_DURATION = 50;
 
 function revalidate() {
   revalidatePath("/agenda", "layout");
+  revalidatePath("/pacientes", "layout");
   revalidatePath("/painel");
   revalidatePath("/financeiro");
 }
@@ -126,8 +127,24 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     }
   }
 
+  // Paciente nova cadastrada na própria marcação: cria agora (depois do aviso de
+  // conflito, para não duplicar ao confirmar) e desfaz se a consulta falhar.
+  let createdPatientId: string | null = null;
+  if (!input.patientId && input.newPatientName) {
+    const { data: patient, error } = await supabase
+      .from("patients")
+      .insert({ workspace_id: workspace.id, full_name: input.newPatientName })
+      .select("id")
+      .single();
+    if (error) return dbErrorState(error, "saveAppointment");
+    createdPatientId = patient.id;
+  }
+  const undoPatient = async () => {
+    if (createdPatientId) await supabase.from("patients").delete().eq("id", createdPatientId);
+  };
+
   const fields = {
-    patient_id: input.patientId,
+    patient_id: input.patientId ?? createdPatientId,
     title: input.title,
     service_id: input.serviceId,
     office_id: input.officeId,
@@ -159,8 +176,14 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
       ),
     );
     const failed = results.find((r) => r.error);
-    if (failed?.error) return dbErrorState(failed.error, "saveAppointment");
-    if (!results[0]?.data?.length) return NOT_FOUND_STATE;
+    if (failed?.error) {
+      await undoPatient();
+      return dbErrorState(failed.error, "saveAppointment");
+    }
+    if (!results[0]?.data?.length) {
+      await undoPatient();
+      return NOT_FOUND_STATE;
+    }
     revalidate();
     const others = targets.length - 1;
     return saved(
@@ -177,7 +200,10 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
       .insert({ workspace_id: workspace.id, interval_weeks: rule.intervalWeeks })
       .select("id")
       .single();
-    if (error) return dbErrorState(error, "saveAppointment");
+    if (error) {
+      await undoPatient();
+      return dbErrorState(error, "saveAppointment");
+    }
     seriesId = series.id;
   }
 
@@ -193,10 +219,12 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
   );
   if (error) {
     if (seriesId) await supabase.from("appointment_series").delete().eq("id", seriesId);
+    await undoPatient();
     return dbErrorState(error, "saveAppointment");
   }
   revalidate();
-  redirect(`/agenda?dia=${input.date}&aviso=${seriesId ? "serie" : "marcada"}`);
+  const aviso = seriesId ? "serie" : "marcada";
+  redirect(`/agenda?dia=${input.date}&aviso=${createdPatientId ? `${aviso}-paciente` : aviso}`);
 }
 
 type Supabase = Awaited<ReturnType<typeof requireWorkspace>>["supabase"];

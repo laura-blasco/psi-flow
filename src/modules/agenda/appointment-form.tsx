@@ -9,7 +9,9 @@ import { cn } from "@/ui/cn";
 
 import { saveAppointment } from "./actions";
 import { appointmentNet } from "./money";
+import { findSamePatient } from "./paciente-rapida";
 import { INTERVAL_LABEL, MAX_OCCURRENCES, describeRecurrence, recurrenceDates, summarizeDates } from "./recorrencia";
+import { NEW_PATIENT } from "./schemas";
 import type { AppointmentModality } from "./status";
 import { isLocalDate, isLocalTime } from "./time";
 
@@ -125,9 +127,18 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
         onChange={(e) => choosePatient(e.target.value)}
         options={[
           { value: "", label: "Consulta avulsa (sem paciente)" },
+          { value: NEW_PATIENT, label: "+ Cadastrar nova paciente" },
           ...options.patients.map((p) => ({ value: p.id, label: p.name })),
         ]}
       />
+
+      {patientId === NEW_PATIENT && (
+        <NewPatientField
+          patients={options.patients}
+          defaultValue={state.values?.newPatientName ?? ""}
+          onUseExisting={choosePatient}
+        />
+      )}
 
       {!patientId && (
         <FormField
@@ -313,6 +324,55 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
               : "Marcar consulta"}
       </SubmitButton>
     </>
+  );
+}
+
+/**
+ * Cadastro rápido sem sair da marcação: só o nome. Se o nome já existe no
+ * cadastro, oferece usar a paciente que já está lá (evita duplicar).
+ */
+function NewPatientField({
+  patients,
+  defaultValue,
+  onUseExisting,
+}: {
+  patients: FormOptions["patients"];
+  defaultValue: string;
+  onUseExisting: (id: string) => void;
+}) {
+  const [name, setName] = useState(defaultValue);
+  const existing = findSamePatient(patients, name);
+  return (
+    <div className="space-y-2">
+      <FormField
+        label="Nome da nova paciente"
+        name="newPatientName"
+        required
+        autoFocus
+        autoComplete="off"
+        autoCapitalize="words"
+        maxLength={160}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Nome e sobrenome"
+        hint="Só o nome. Telefone e o resto você completa depois no perfil."
+      />
+      {existing && (
+        <p
+          role="status"
+          className="flex flex-wrap items-center gap-x-2 rounded-xl bg-brand-soft px-4 py-2 text-sm text-brand-strong"
+        >
+          {existing.name} já está no cadastro.
+          <button
+            type="button"
+            onClick={() => onUseExisting(existing.id)}
+            className="min-h-11 font-semibold underline underline-offset-2"
+          >
+            Usar esse cadastro
+          </button>
+        </p>
+      )}
+    </div>
   );
 }
 

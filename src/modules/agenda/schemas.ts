@@ -13,10 +13,20 @@ const optionalId = z
   .transform((v) => (v ? v : null))
   .pipe(uuid.nullable());
 
+/** Valor do seletor de paciente que abre o cadastro rápido ali mesmo. */
+export const NEW_PATIENT = "nova";
+
 export const appointmentSchema = z
   .object({
     id: optionalId,
-    patientId: optionalId,
+    patientId: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => (v && v !== NEW_PATIENT ? v : null))
+      .pipe(uuid.nullable()),
+    /** Cadastro rápido na marcação: só o nome (vale quando nenhuma paciente foi escolhida). */
+    newPatientName: optionalText(160),
     title: optionalText(120),
     serviceId: optionalId,
     officeId: optionalId,
@@ -53,7 +63,7 @@ export const appointmentSchema = z
     scope: z.enum(["one", "following"]).optional().default("one"),
   })
   .superRefine((v, ctx) => {
-    if (!v.patientId && !v.title) {
+    if (!v.patientId && !v.newPatientName && !v.title) {
       ctx.addIssue({ code: "custom", path: ["title"], message: "Escolha a paciente ou dê um nome à consulta avulsa." });
     }
     if (!v.repeat || v.id) return;
