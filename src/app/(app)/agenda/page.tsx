@@ -6,6 +6,7 @@ import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { cents, formatBRL } from "@/lib/format/money";
 import { DayList, type AgendaRow, type BusyBlock } from "@/modules/agenda/day-list";
 import { APPOINTMENT_COLUMNS } from "@/modules/agenda/queries";
+import { KeyboardShortcuts, ShortcutHint } from "@/modules/agenda/shortcuts";
 import { weekSummary } from "@/modules/agenda/status";
 import {
   addDays,
@@ -24,7 +25,12 @@ import { ToastFromQuery } from "@/ui/toast";
 
 export const metadata: Metadata = { title: "Agenda" };
 
-const AVISOS = { marcada: "Consulta marcada.", apagada: "Consulta apagada." };
+const AVISOS = {
+  marcada: "Consulta marcada.",
+  serie: "Consultas recorrentes marcadas.",
+  "serie-cancelada": "Consultas da série canceladas.",
+  apagada: "Consulta apagada.",
+};
 
 const navButton =
   "flex size-11 items-center justify-center rounded-xl bg-surface text-ink shadow-raised-sm active:shadow-inset";
@@ -82,6 +88,16 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
       </PageHeader>
 
       <ToastFromQuery messages={AVISOS} />
+      <KeyboardShortcuts
+        keys={{
+          n: `/agenda/nova?dia=${day}`,
+          ArrowLeft: `/agenda?dia=${addDays(day, -1)}`,
+          ArrowRight: `/agenda?dia=${addDays(day, 1)}`,
+          ArrowUp: `/agenda?dia=${addDays(day, -7)}`,
+          ArrowDown: `/agenda?dia=${addDays(day, 7)}`,
+          h: "/agenda",
+        }}
+      />
 
       <nav aria-label="Dias da semana" className="grid grid-cols-7 gap-1.5 sm:gap-3">
         {days.map((d) => {
@@ -131,6 +147,15 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
         <span className="whitespace-nowrap">{formatBRL(cents(summary.net))} líquido previsto</span> ·{" "}
         <span className="whitespace-nowrap">{formatBRL(cents(summary.received))} recebido</span>
       </p>
+
+      <ShortcutHint
+        items={[
+          ["N", "nova consulta"],
+          ["← →", "dia"],
+          ["↑ ↓", "semana"],
+          ["H", "hoje"],
+        ]}
+      />
 
       {/* Botão de ação rápida no celular, acima da barra inferior. */}
       <Link

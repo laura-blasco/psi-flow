@@ -7,8 +7,9 @@ import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { NOT_FOUND_STATE, dbErrorState, saved } from "@/lib/forms/action-result";
 import { formDataToObject, toFieldErrors, uuid, type FormState } from "@/lib/forms/form-state";
 
-import { appointmentSchema, paidSchema, statusSchema } from "./schemas";
-import { instantToZoned, zonedToInstant } from "./time";
+import { findClashes, recurrenceDates, shiftDate, type Recurrence } from "./recorrencia";
+import { appointmentSchema, idSchema, paidSchema, statusSchema } from "./schemas";
+import { addDays, formatDayLabel, instantToZoned, minutesBetween, zonedToInstant, type LocalDate } from "./time";
 
 const DEFAULT_DURATION = 50;
 
@@ -18,11 +19,17 @@ function revalidate() {
   revalidatePath("/financeiro");
 }
 
+type Target = { id?: string; date: LocalDate; start: Date; end: Date };
+
 /**
  * Cria ou altera uma consulta. Valor e duração vêm do serviço quando não são
  * digitados; taxa e prazo vêm do canal e ficam COPIADOS na consulta: mudar o
  * canal depois não reescreve o histórico. Taxa, líquido e data prevista são
  * calculados pelo banco.
+ *
+ * Ao marcar, "Repetir" cria uma série (semanal ou quinzenal) de uma vez. Ao
+ * editar uma consulta da série, "esta e as próximas" leva a mudança para as
+ * próximas ainda agendadas (realizadas, faltas e canceladas ficam como estão).
  */
 export async function saveAppointment(_prev: FormState, formData: FormData): Promise<FormState> {
   const raw = formDataToObject(formData);
@@ -31,6 +38,7 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
   const input = parsed.data;
 
   const { workspace, supabase } = await requireWorkspace();
+  const tz = workspace.timezone;
 
   const [service, channel, existing] = await Promise.all([
     input.serviceId
@@ -52,7 +60,7 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     input.id
       ? supabase
           .from("appointments")
-          .select("channel_id")
+          .select("channel_id, series_id, starts_at")
           .eq("id", input.id)
           .eq("workspace_id", workspace.id)
           .maybeSingle()
@@ -60,55 +68,77 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
   ]);
   if (input.serviceId && !service?.data) return { fieldErrors: { serviceId: "Serviço não encontrado." }, values: raw };
   if (input.channelId && !channel?.data) return { fieldErrors: { channelId: "Canal não encontrado." }, values: raw };
-  if (input.id && !existing?.data) return NOT_FOUND_STATE;
+  const current = existing?.data;
+  if (input.id && !current) return NOT_FOUND_STATE;
 
   const duration = input.durationMinutes ?? service?.data?.duration_minutes ?? DEFAULT_DURATION;
-  const startsAt = zonedToInstant(input.date, input.time, workspace.timezone);
-  const endsAt = new Date(startsAt.getTime() + duration * 60_000);
+  const slot = (date: LocalDate) => {
+    const start = zonedToInstant(date, input.time, tz);
+    return { date, start, end: new Date(start.getTime() + duration * 60_000) };
+  };
 
-  // Horário que bate com outra consulta: avisa uma vez; tocar de novo confirma.
-  // A chave muda se o dia, a hora ou a duração mudarem, e aí confere de novo.
-  const conflictKey = `${input.date}T${input.time}+${duration}`;
-  if (raw.confirmarConflito !== conflictKey) {
-    let clashQuery = supabase
-      .from("appointments")
-      .select("starts_at, ends_at")
-      .eq("workspace_id", workspace.id)
-      .neq("status", "cancelled")
-      .lt("starts_at", endsAt.toISOString())
-      .gt("ends_at", startsAt.toISOString())
-      .order("starts_at")
-      .limit(1);
-    if (input.id) clashQuery = clashQuery.neq("id", input.id);
-    const { data: clash } = await clashQuery;
-    const first = clash?.[0];
-    if (first) {
-      const from = instantToZoned(first.starts_at, workspace.timezone).time;
-      const to = instantToZoned(first.ends_at, workspace.timezone).time;
-      return {
-        fieldErrors: {
-          form: `Este horário bate com outra consulta (${from}–${to}). Toque de novo para marcar mesmo assim.`,
-        },
-        values: { ...raw, confirmarConflito: conflictKey },
-      };
+  // Quais consultas esta ação cria ou altera.
+  const rule: Recurrence | null =
+    !input.id && input.repeat
+      ? {
+          intervalWeeks: Number(input.repeat) as 1 | 2,
+          end:
+            input.endKind === "until" && input.until
+              ? { kind: "until", until: input.until }
+              : { kind: "count", count: input.count ?? 2 },
+        }
+      : null;
+  let targets: Target[];
+  if (!input.id) {
+    targets = (rule ? recurrenceDates(input.date, rule) : [input.date]).map(slot);
+  } else {
+    targets = [{ id: input.id, ...slot(input.date) }];
+    if (input.scope === "following" && current?.series_id) {
+      const { data: following } = await supabase
+        .from("appointments")
+        .select("id, starts_at")
+        .eq("workspace_id", workspace.id)
+        .eq("series_id", current.series_id)
+        .eq("status", "scheduled")
+        .gt("starts_at", current.starts_at)
+        .order("starts_at");
+      const fromDate = instantToZoned(current.starts_at, tz).date;
+      for (const f of following ?? []) {
+        targets.push({ id: f.id, ...slot(shiftDate(instantToZoned(f.starts_at, tz).date, fromDate, input.date)) });
+      }
     }
   }
 
-  const row = {
+  // Horário que bate com outra consulta: avisa uma vez; tocar de novo confirma.
+  // A chave muda se dia, hora, duração ou repetição mudarem, e aí confere de novo.
+  const conflictKey = [
+    `${input.date}T${input.time}+${duration}`,
+    input.repeat,
+    input.endKind,
+    input.count ?? "",
+    input.until ?? "",
+    input.scope,
+  ].join("|");
+  if (raw.confirmarConflito !== conflictKey) {
+    const message = await clashMessage(supabase, workspace.id, tz, targets);
+    if (message) {
+      return { fieldErrors: { form: message }, values: { ...raw, confirmarConflito: conflictKey } };
+    }
+  }
+
+  const fields = {
     patient_id: input.patientId,
     title: input.title,
     service_id: input.serviceId,
     office_id: input.officeId,
     channel_id: input.channelId,
     modality: input.modality,
-    starts_at: startsAt.toISOString(),
-    ends_at: endsAt.toISOString(),
     price_cents: input.price ?? service?.data?.price_cents ?? 0,
     notes: input.notes,
   };
 
   // Copia as condições do canal só ao marcar ou ao trocar de canal.
-  const channelChanged = !input.id || existing?.data?.channel_id !== input.channelId;
+  const channelChanged = !input.id || current?.channel_id !== input.channelId;
   const channelTerms = channelChanged
     ? {
         fee_bps: channel?.data?.fee_bps ?? 0,
@@ -118,22 +148,183 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     : {};
 
   if (input.id) {
-    const { data, error } = await supabase
-      .from("appointments")
-      .update({ ...row, ...channelTerms })
-      .eq("id", input.id)
-      .eq("workspace_id", workspace.id)
-      .select("id");
-    if (error) return dbErrorState(error, "saveAppointment");
-    if (!data.length) return NOT_FOUND_STATE;
+    const results = await Promise.all(
+      targets.map((t) =>
+        supabase
+          .from("appointments")
+          .update({ ...fields, ...channelTerms, starts_at: t.start.toISOString(), ends_at: t.end.toISOString() })
+          .eq("id", t.id!)
+          .eq("workspace_id", workspace.id)
+          .select("id"),
+      ),
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) return dbErrorState(failed.error, "saveAppointment");
+    if (!results[0]?.data?.length) return NOT_FOUND_STATE;
     revalidate();
-    return saved("Consulta atualizada.");
+    const others = targets.length - 1;
+    return saved(
+      others > 0
+        ? `Consulta e ${others === 1 ? "a próxima atualizadas" : `as ${others} próximas atualizadas`}.`
+        : "Consulta atualizada.",
+    );
   }
 
-  const { error } = await supabase.from("appointments").insert({ ...row, ...channelTerms, workspace_id: workspace.id });
-  if (error) return dbErrorState(error, "saveAppointment");
+  let seriesId: string | null = null;
+  if (rule && targets.length > 1) {
+    const { data: series, error } = await supabase
+      .from("appointment_series")
+      .insert({ workspace_id: workspace.id, interval_weeks: rule.intervalWeeks })
+      .select("id")
+      .single();
+    if (error) return dbErrorState(error, "saveAppointment");
+    seriesId = series.id;
+  }
+
+  const { error } = await supabase.from("appointments").insert(
+    targets.map((t) => ({
+      ...fields,
+      ...channelTerms,
+      workspace_id: workspace.id,
+      series_id: seriesId,
+      starts_at: t.start.toISOString(),
+      ends_at: t.end.toISOString(),
+    })),
+  );
+  if (error) {
+    if (seriesId) await supabase.from("appointment_series").delete().eq("id", seriesId);
+    return dbErrorState(error, "saveAppointment");
+  }
   revalidate();
-  redirect(`/agenda?dia=${input.date}&aviso=marcada`);
+  redirect(`/agenda?dia=${input.date}&aviso=${seriesId ? "serie" : "marcada"}`);
+}
+
+type Supabase = Awaited<ReturnType<typeof requireWorkspace>>["supabase"];
+
+/** Texto do aviso quando algum horário bate com outra consulta; null = livre. */
+async function clashMessage(
+  supabase: Supabase,
+  workspaceId: string,
+  tz: string,
+  targets: Target[],
+): Promise<string | null> {
+  if (!targets.length) return null;
+  const from = new Date(Math.min(...targets.map((t) => t.start.getTime())));
+  const to = new Date(Math.max(...targets.map((t) => t.end.getTime())));
+  const { data } = await supabase
+    .from("appointments")
+    .select("id, starts_at, ends_at")
+    .eq("workspace_id", workspaceId)
+    .neq("status", "cancelled")
+    .lt("starts_at", to.toISOString())
+    .gt("ends_at", from.toISOString())
+    .order("starts_at")
+    .limit(1000);
+  const own = new Set(targets.flatMap((t) => (t.id ? [t.id] : [])));
+  const busy = data ?? [];
+  const clashes = findClashes(targets, busy, own);
+  if (!clashes.length) return null;
+
+  if (targets.length === 1) {
+    const t = targets[0]!;
+    const hit = busy.find(
+      (b) => !own.has(b.id) && Date.parse(b.starts_at) < t.end.getTime() && Date.parse(b.ends_at) > t.start.getTime(),
+    )!;
+    const a = instantToZoned(hit.starts_at, tz).time;
+    const b = instantToZoned(hit.ends_at, tz).time;
+    return `Este horário bate com outra consulta (${a}–${b}). Toque de novo para marcar mesmo assim.`;
+  }
+  const shown = clashes.slice(0, 3).map((i) => formatDayLabel(targets[i]!.date));
+  const more = clashes.length > 3 ? ` e mais ${clashes.length - 3}` : "";
+  const what = clashes.length === 1 ? "1 data bate" : `${clashes.length} datas batem`;
+  return `${what} com outra consulta (${shown.join("; ")}${more}). Toque de novo para salvar mesmo assim.`;
+}
+
+/**
+ * Um toque: marca a mesma consulta uma semana depois, no mesmo horário.
+ * Se o horário estiver ocupado, abre a marcação já preenchida para ajustar.
+ */
+export async function repeatAppointment(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = idSchema.safeParse(formDataToObject(formData));
+  if (!parsed.success) return NOT_FOUND_STATE;
+  const { workspace, supabase } = await requireWorkspace();
+  const tz = workspace.timezone;
+
+  const { data: appt } = await supabase
+    .from("appointments")
+    .select(
+      "id, patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, price_cents, fee_bps, fee_fixed_cents, payout_days, notes",
+    )
+    .eq("id", parsed.data.id)
+    .eq("workspace_id", workspace.id)
+    .maybeSingle();
+  if (!appt) return NOT_FOUND_STATE;
+
+  const { date, time } = instantToZoned(appt.starts_at, tz);
+  const nextDate = addDays(date, 7);
+  const start = zonedToInstant(nextDate, time, tz);
+  const end = new Date(start.getTime() + minutesBetween(appt.starts_at, appt.ends_at) * 60_000);
+
+  const target = { date: nextDate, start, end };
+  if (await clashMessage(supabase, workspace.id, tz, [target])) {
+    redirect(`/agenda/nova?copiar=${appt.id}&dia=${nextDate}&conflito=1`);
+  }
+
+  // Condições atuais do canal (a taxa pode ter mudado desde a última consulta).
+  const { data: channel } = appt.channel_id
+    ? await supabase
+        .from("channels")
+        .select("fee_bps, fee_fixed_cents, payout_days")
+        .eq("id", appt.channel_id)
+        .eq("workspace_id", workspace.id)
+        .maybeSingle()
+    : { data: null };
+
+  const { error } = await supabase.from("appointments").insert({
+    workspace_id: workspace.id,
+    patient_id: appt.patient_id,
+    title: appt.title,
+    service_id: appt.service_id,
+    office_id: appt.office_id,
+    channel_id: appt.channel_id,
+    modality: appt.modality,
+    starts_at: start.toISOString(),
+    ends_at: end.toISOString(),
+    price_cents: appt.price_cents,
+    fee_bps: channel?.fee_bps ?? appt.fee_bps,
+    fee_fixed_cents: channel?.fee_fixed_cents ?? appt.fee_fixed_cents,
+    payout_days: channel?.payout_days ?? appt.payout_days,
+    notes: appt.notes,
+  });
+  if (error) return dbErrorState(error, "repeatAppointment");
+  revalidate();
+  return saved(`Marcada para ${formatDayLabel(nextDate)}, às ${time}.`);
+}
+
+/** Cancela esta consulta e as próximas agendadas da mesma série. */
+export async function cancelFollowing(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = idSchema.safeParse(formDataToObject(formData));
+  if (!parsed.success) return NOT_FOUND_STATE;
+  const { workspace, supabase } = await requireWorkspace();
+
+  const { data: appt } = await supabase
+    .from("appointments")
+    .select("series_id, starts_at")
+    .eq("id", parsed.data.id)
+    .eq("workspace_id", workspace.id)
+    .maybeSingle();
+  if (!appt?.series_id) return NOT_FOUND_STATE;
+
+  const { error } = await supabase
+    .from("appointments")
+    .update({ status: "cancelled" })
+    .eq("workspace_id", workspace.id)
+    .eq("series_id", appt.series_id)
+    .eq("status", "scheduled")
+    .gte("starts_at", appt.starts_at);
+  if (error) return dbErrorState(error, "cancelFollowing");
+  revalidate();
+  redirect(`/agenda?dia=${instantToZoned(appt.starts_at, workspace.timezone).date}&aviso=serie-cancelada`);
 }
 
 /** Um toque: realizada, falta, cancelada ou de volta para agendada. */

@@ -1,10 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { z } from "zod";
 
 import { requireWorkspace } from "@/lib/auth/current-workspace";
-import { AppointmentForm } from "@/modules/agenda/appointment-form";
+import { centsToInput } from "@/lib/format/money";
+import { AppointmentForm, type FormInitial } from "@/modules/agenda/appointment-form";
 import { loadFormOptions } from "@/modules/agenda/queries";
-import { instantToZoned, isLocalDate, suggestStartTime, todayIn, zonedToInstant, addDays } from "@/modules/agenda/time";
+import { KeyboardShortcuts } from "@/modules/agenda/shortcuts";
+import {
+  addDays,
+  instantToZoned,
+  isLocalDate,
+  minutesBetween,
+  suggestStartTime,
+  todayIn,
+  zonedToInstant,
+} from "@/modules/agenda/time";
 import { Card } from "@/ui/card";
 import { PageHeader } from "@/ui/page-header";
 
@@ -19,8 +30,11 @@ export default async function NovaConsultaPage({ searchParams }: PageProps<"/age
   const today = todayIn(tz);
   const day = typeof params.dia === "string" && isLocalDate(params.dia) ? params.dia : today;
   const patientParam = typeof params.paciente === "string" ? params.paciente : "";
+  // "Repetir" com horário ocupado chega aqui com a consulta de origem para copiar.
+  const copyParam =
+    typeof params.copiar === "string" && z.uuid().safeParse(params.copiar).success ? params.copiar : null;
 
-  const [options, { data: dayRows }] = await Promise.all([
+  const [options, { data: dayRows }, { data: source }] = await Promise.all([
     loadFormOptions(ctx),
     supabase
       .from("appointments")
@@ -28,6 +42,15 @@ export default async function NovaConsultaPage({ searchParams }: PageProps<"/age
       .neq("status", "cancelled")
       .gte("starts_at", zonedToInstant(day, "00:00", tz).toISOString())
       .lt("starts_at", zonedToInstant(addDays(day, 1), "00:00", tz).toISOString()),
+    copyParam
+      ? supabase
+          .from("appointments")
+          .select(
+            "patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, price_cents, notes",
+          )
+          .eq("id", copyParam)
+          .maybeSingle()
+      : { data: null },
   ]);
 
   const time = suggestStartTime(
@@ -50,9 +73,39 @@ export default async function NovaConsultaPage({ searchParams }: PageProps<"/age
   const channelId = pick(options.channels, last?.channelId);
   const office = options.offices.find((o) => o.id === officeId);
 
+  const initial: FormInitial = source
+    ? {
+        patientId:
+          source.patient_id && options.patients.some((p) => p.id === source.patient_id) ? source.patient_id : "",
+        title: source.title ?? "",
+        serviceId: pick(options.services, source.service_id),
+        officeId: pick(options.offices, source.office_id),
+        channelId: pick(options.channels, source.channel_id),
+        modality: source.modality,
+        date: day,
+        time: instantToZoned(source.starts_at, tz).time,
+        durationMinutes: String(minutesBetween(source.starts_at, source.ends_at)),
+        price: centsToInput(source.price_cents),
+        notes: source.notes ?? "",
+      }
+    : {
+        patientId,
+        title: "",
+        serviceId,
+        officeId,
+        channelId,
+        modality: office?.virtual ? "online" : "in_person",
+        date: day,
+        time,
+        durationMinutes: "",
+        price: "",
+        notes: "",
+      };
+
   return (
     <div className="space-y-6">
       <PageHeader title="Nova consulta" back={{ href: `/agenda?dia=${day}`, label: "Agenda" }} />
+      <KeyboardShortcuts keys={{ Escape: `/agenda?dia=${day}` }} />
 
       {options.services.length === 0 && (
         <p className="rounded-xl bg-brand-soft px-4 py-3 text-sm text-brand-strong">
@@ -64,23 +117,14 @@ export default async function NovaConsultaPage({ searchParams }: PageProps<"/age
         </p>
       )}
 
+      {source && params.conflito && (
+        <p role="status" className="rounded-xl bg-brand-soft px-4 py-3 text-sm text-brand-strong">
+          Na próxima semana esse horário já está ocupado. Ajuste o dia ou o horário e marque.
+        </p>
+      )}
+
       <Card>
-        <AppointmentForm
-          options={options}
-          initial={{
-            patientId,
-            title: "",
-            serviceId,
-            officeId,
-            channelId,
-            modality: office?.virtual ? "online" : "in_person",
-            date: day,
-            time,
-            durationMinutes: "",
-            price: "",
-            notes: "",
-          }}
-        />
+        <AppointmentForm options={options} initial={initial} />
       </Card>
     </div>
   );
