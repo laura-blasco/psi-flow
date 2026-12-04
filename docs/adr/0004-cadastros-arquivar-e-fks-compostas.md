@@ -18,4 +18,5 @@ aponte para um id de outro espaço se o código errar.
 - Percentuais em pontos-base inteiros (`fee_bps`, 2,9% = 290), como dinheiro em centavos.
 
 **Consequências.** Histórico estável para a agenda e o financeiro; exclusão definitiva continua possível para atender
-pedidos de titulares. A regra de retenção dos comentários (prontuário x administrativo) ainda depende de decisão.
+pedidos de titulares. Os comentários são anotações administrativas, não prontuário (decisão da Laura, 2026-12-04), então seguem a mesma regra
+de exclusão do restante do perfil. Se um dia houver prontuário, ele será um módulo próprio com regra de guarda do CFP.

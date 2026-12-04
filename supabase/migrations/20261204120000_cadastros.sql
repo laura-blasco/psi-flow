@@ -145,7 +145,7 @@ create table public.patient_notes (
   foreign key (workspace_id) references public.workspaces (id) on delete cascade,
   foreign key (workspace_id, patient_id) references public.patients (workspace_id, id) on delete cascade
 );
-comment on table public.patient_notes is 'Comentários datados sobre a paciente. Regra de guarda (prontuário x administrativo) a definir.';
+comment on table public.patient_notes is 'Anotações administrativas datadas sobre a paciente. Não é prontuário (decisão de 2026-12-04).';
 
 -- -----------------------------------------------------------------------------
 -- Índices (listas sempre filtram por espaço)

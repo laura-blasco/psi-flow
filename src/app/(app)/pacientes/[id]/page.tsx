@@ -204,7 +204,13 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
         <Card>
           <ActionForm action={addPatientNote} resetOnSuccess className="space-y-3">
             <input type="hidden" name="patientId" value={patient.id} />
-            <FormTextArea label="Novo comentário" name="body" rows={3} placeholder="Escreva um registro rápido…" />
+            <FormTextArea
+              label="Novo comentário"
+              name="body"
+              rows={3}
+              placeholder="Escreva um registro rápido…"
+              hint="Anotações administrativas (combinados, pagamentos, contatos). Não use como prontuário."
+            />
             <SubmitButton className="w-full sm:w-auto">Salvar comentário</SubmitButton>
           </ActionForm>
         </Card>
@@ -249,10 +255,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
         {patient.archived_at && (
           <Card className="space-y-3">
             <h3 className="font-semibold text-danger">Apagar definitivamente</h3>
-            <p className="text-sm text-ink-muted">
-              Remove o perfil, os links e os comentários. Não dá para desfazer. Confira antes se há obrigação de guarda
-              dos registros.
-            </p>
+            <p className="text-sm text-ink-muted">Remove o perfil, os links e os comentários. Não dá para desfazer.</p>
             <ActionForm action={deletePatient} className="space-y-3">
               <input type="hidden" name="id" value={patient.id} />
               <ConfirmCheckbox />
