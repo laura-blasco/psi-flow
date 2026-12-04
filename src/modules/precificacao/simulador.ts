@@ -1,8 +1,7 @@
 import { z } from "zod";
 
 import { cents, type Cents } from "@/lib/format/money";
-
-import { BP_100 } from "./percent";
+import { BPS_100 } from "@/lib/format/percent";
 
 /**
  * Simulador de Hora Clínica.
@@ -18,11 +17,11 @@ import { BP_100 } from "./percent";
  * fique abaixo da meta por causa de um centavo.
  */
 
-/** Um custo fixo mensal. Hoje digitado à mão; depois virá também dos consultórios cadastrados. */
+/** Um custo fixo mensal: digitado à mão ou trazido do cadastro de consultórios e custos. */
 export type CustoFixo = {
   rotulo: string;
   valorMensal: Cents;
-  origem: { tipo: "manual" } | { tipo: "consultorio"; consultorioId: string };
+  origem: { tipo: "manual" } | { tipo: "consultorio"; consultorioId: string } | { tipo: "gerais" };
 };
 
 export type EntradaSimulador = {
@@ -63,13 +62,14 @@ export const entradaSimuladorSchema = z
           origem: z.discriminatedUnion("tipo", [
             z.object({ tipo: z.literal("manual") }),
             z.object({ tipo: z.literal("consultorio"), consultorioId: z.string().min(1) }),
+            z.object({ tipo: z.literal("gerais") }),
           ]),
         }),
       )
       .max(50, "Use no máximo 50 custos."),
     metaRendaMensal: centavos,
-    impostoBp: z.number().int().min(0).max(BP_100, "No máximo 100%."),
-    taxasBp: z.number().int().min(0).max(BP_100, "No máximo 100%."),
+    impostoBp: z.number().int().min(0).max(BPS_100, "No máximo 100%."),
+    taxasBp: z.number().int().min(0).max(BPS_100, "No máximo 100%."),
     custoPorSessao: centavos,
     diasPorSemana: z.number().int().min(1, "Informe ao menos 1 dia.").max(7, "A semana tem 7 dias."),
     minutosPorDia: z
@@ -84,10 +84,10 @@ export const entradaSimuladorSchema = z
       .max(600, "Sessão de no máximo 10 horas."),
     intervaloMin: z.number().int().min(0).max(240, "Intervalo de no máximo 4 horas."),
     semanasPorAno: z.number().int().min(1, "Informe ao menos 1 semana.").max(52, "O ano tem 52 semanas."),
-    ocupacaoBp: z.number().int().min(1, "A ocupação precisa ser maior que zero.").max(BP_100, "No máximo 100%."),
+    ocupacaoBp: z.number().int().min(1, "A ocupação precisa ser maior que zero.").max(BPS_100, "No máximo 100%."),
     precoAtual: centavos.optional(),
   })
-  .refine((e) => e.impostoBp + e.taxasBp < BP_100, {
+  .refine((e) => e.impostoBp + e.taxasBp < BPS_100, {
     message: "Impostos e taxas somados precisam ficar abaixo de 100%.",
     path: ["taxasBp"],
   })
@@ -153,7 +153,7 @@ export function calcularCapacidade(
   const sessoesPorDia = Math.floor((e.minutosPorDia + e.intervaloMin) / (e.duracaoSessaoMin + e.intervaloMin));
   const sessoesPorSemana = sessoesPorDia * e.diasPorSemana;
   const sessoesNaAgendaMes = Math.floor((sessoesPorSemana * e.semanasPorAno) / 12);
-  const sessoesRealizadasMes = Math.floor((sessoesNaAgendaMes * e.ocupacaoBp) / BP_100);
+  const sessoesRealizadasMes = Math.floor((sessoesNaAgendaMes * e.ocupacaoBp) / BPS_100);
   return { sessoesPorDia, sessoesPorSemana, sessoesNaAgendaMes, sessoesRealizadasMes };
 }
 
@@ -168,9 +168,9 @@ function ceilDiv(a: number, b: number): number {
  */
 export function precoParaAlvo(alvo: Cents, sessoes: number, custoPorSessao: Cents, deducoesBp: number): Cents {
   if (sessoes <= 0) throw new RangeError("É preciso ao menos uma sessão por mês.");
-  if (deducoesBp >= BP_100) throw new RangeError("Deduções precisam ficar abaixo de 100%.");
-  const numerador = (alvo + sessoes * custoPorSessao) * BP_100;
-  const denominador = sessoes * (BP_100 - deducoesBp);
+  if (deducoesBp >= BPS_100) throw new RangeError("Deduções precisam ficar abaixo de 100%.");
+  const numerador = (alvo + sessoes * custoPorSessao) * BPS_100;
+  const denominador = sessoes * (BPS_100 - deducoesBp);
   return cents(ceilDiv(numerador, denominador));
 }
 
@@ -182,22 +182,22 @@ export function rendaMensal(
   custosFixosMes: Cents,
 ): Cents {
   const faturamento = preco * sessoes;
-  const imposto = Math.round((faturamento * e.impostoBp) / BP_100);
-  const taxas = Math.round((faturamento * e.taxasBp) / BP_100);
+  const imposto = Math.round((faturamento * e.impostoBp) / BPS_100);
+  const taxas = Math.round((faturamento * e.taxasBp) / BPS_100);
   return cents(faturamento - imposto - taxas - e.custoPorSessao * sessoes - custosFixosMes);
 }
 
 /** Menor número de sessões que leva a renda ao alvo; null se cada sessão não deixa margem. */
 export function sessoesParaAlvo(alvo: Cents, preco: Cents, custoPorSessao: Cents, deducoesBp: number): number | null {
   // Margem por sessão, em centavos × pontos-base, para não perder precisão.
-  const margem = preco * (BP_100 - deducoesBp) - custoPorSessao * BP_100;
+  const margem = preco * (BPS_100 - deducoesBp) - custoPorSessao * BPS_100;
   if (margem <= 0) return alvo <= 0 ? 0 : null;
-  return ceilDiv(alvo * BP_100, margem);
+  return ceilDiv(alvo * BPS_100, margem);
 }
 
 function composicao(preco: Cents, sessoes: number, e: EntradaSimulador, custosFixosMes: Cents): ComposicaoSessao {
-  const imposto = cents(Math.round((preco * e.impostoBp) / BP_100));
-  const taxas = cents(Math.round((preco * e.taxasBp) / BP_100));
+  const imposto = cents(Math.round((preco * e.impostoBp) / BPS_100));
+  const taxas = cents(Math.round((preco * e.taxasBp) / BPS_100));
   const custosFixos = cents(Math.round(custosFixosMes / sessoes));
   const renda = cents(preco - imposto - taxas - e.custoPorSessao - custosFixos);
   return { preco, imposto, taxas, custoPorSessao: e.custoPorSessao, custosFixos, renda };
@@ -241,19 +241,4 @@ export function simular(
   }
 
   return { ok: true, resultado };
-}
-
-/**
- * Ponte para quando os consultórios existirem: cada consultório com seus custos mensais
- * vira um custo fixo do simulador. O formato de entrada é mínimo de propósito, para não
- * depender do esquema do banco.
- */
-export function custosDeConsultorios(
-  consultorios: readonly { id: string; nome: string; custoMensal: Cents }[],
-): CustoFixo[] {
-  return consultorios.map((c) => ({
-    rotulo: c.nome,
-    valorMensal: c.custoMensal,
-    origem: { tipo: "consultorio", consultorioId: c.id },
-  }));
 }

@@ -1,9 +1,12 @@
 "use client";
 
-import { CalendarRange, Plus, Receipt, RotateCcw, Target, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import { CalendarRange, Pencil, Plus, Receipt, RotateCcw, Target, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { cents, formatBRL, type Cents } from "@/lib/format/money";
+import { cents, centsToInput, formatBRL, type Cents } from "@/lib/format/money";
+import { bpsToInput, formatBps } from "@/lib/format/percent";
+import type { SugestoesDoSimulador } from "@/modules/financeiro/dados";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { cn } from "@/ui/cn";
@@ -19,8 +22,17 @@ const ID_ADICIONAR = "simulador-adicionar-custo";
 
 const sessoes = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "sessão" : "sessões"}`;
 
-export function SimuladorForm() {
-  const [campos, setCampos] = useState<CamposSimulador>(CAMPOS_INICIAIS);
+export function SimuladorForm({
+  iniciais = CAMPOS_INICIAIS,
+  custosDoCadastro = false,
+  sugestoes = { custoPorSessao: [], taxas: [] },
+}: {
+  iniciais?: CamposSimulador;
+  /** Os custos iniciais vieram do cadastro de consultórios (e não do exemplo). */
+  custosDoCadastro?: boolean;
+  sugestoes?: SugestoesDoSimulador;
+}) {
+  const [campos, setCampos] = useState<CamposSimulador>(iniciais);
   const novoId = useId();
   const [contador, setContador] = useState(0);
   // Para onde levar o foco do teclado depois de adicionar ou remover um custo.
@@ -62,9 +74,11 @@ export function SimuladorForm() {
     focoPendente.current = vizinho ? `campo-custo-rotulo-${vizinho.id}` : ID_ADICIONAR;
   }
 
-  function restaurarExemplo() {
-    setCampos(CAMPOS_INICIAIS);
+  function recomecar() {
+    setCampos(iniciais);
   }
+
+  const preencher = (campo: "taxas" | "custoPorSessao", valor: string) => setCampos((c) => ({ ...c, [campo]: valor }));
 
   const limiteCustos = campos.custos.length >= MAX_CUSTOS;
 
@@ -95,10 +109,30 @@ export function SimuladorForm() {
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="space-y-6 lg:col-span-7">
           <Secao icone={Receipt} titulo="Custos fixos do mês" id="sec-custos">
-            <p className="text-sm text-ink-muted">
-              Tudo que você paga todo mês, atendendo ou não. Em breve, os custos dos seus consultórios entram aqui
-              sozinhos.
-            </p>
+            {custosDoCadastro ? (
+              <p className="text-sm text-ink-muted">
+                Já trouxemos os custos dos seus consultórios e os custos gerais, pelo peso de cada mês. Mude os valores
+                para simular: nada aqui altera o cadastro.{" "}
+                <Link
+                  href="/ajustes/consultorios"
+                  className="inline-flex min-h-11 items-center gap-1 font-semibold text-brand underline-offset-4 hover:underline"
+                >
+                  <Pencil aria-hidden className="size-3.5" />
+                  Editar custos
+                </Link>
+              </p>
+            ) : (
+              <p className="text-sm text-ink-muted">
+                Tudo que você paga todo mês, atendendo ou não. Este é um exemplo:{" "}
+                <Link
+                  href="/ajustes/consultorios"
+                  className="font-semibold text-brand underline-offset-4 hover:underline"
+                >
+                  cadastre seus consultórios e custos
+                </Link>{" "}
+                e eles entram aqui sozinhos.
+              </p>
+            )}
             <ul className="space-y-4">
               {campos.custos.map((item, i) => (
                 <li
@@ -106,7 +140,9 @@ export function SimuladorForm() {
                   className="grid grid-cols-[1fr_auto] items-end gap-x-2 gap-y-3 sm:grid-cols-[1fr_9rem_auto]"
                 >
                   <Field
-                    label={`Custo ${i + 1}`}
+                    label={
+                      item.origem && item.origem.tipo !== "manual" ? `Custo ${i + 1} · do cadastro` : `Custo ${i + 1}`
+                    }
                     name={`custo-rotulo-${item.id}`}
                     value={item.rotulo}
                     placeholder="Ex.: aluguel"
@@ -216,6 +252,20 @@ export function SimuladorForm() {
                 error={erros.custoPorSessao}
               />
             </div>
+            <Sugestoes
+              titulo="Taxas dos seus canais"
+              itens={sugestoes.taxas.map((t) => ({
+                rotulo: `${t.rotulo}: ${formatBps(t.bps)}`,
+                aplicar: () => preencher("taxas", bpsToInput(t.bps)),
+              }))}
+            />
+            <Sugestoes
+              titulo="Custos por sessão do cadastro"
+              itens={sugestoes.custoPorSessao.map((c) => ({
+                rotulo: `${c.rotulo}: ${formatBRL(cents(c.centavos))}`,
+                aplicar: () => preencher("custoPorSessao", centsToInput(c.centavos)),
+              }))}
+            />
           </Secao>
 
           <Secao icone={CalendarRange} titulo="Sua agenda" id="sec-agenda">
@@ -284,9 +334,9 @@ export function SimuladorForm() {
             meta={leitura.ok ? leitura.entrada.metaRendaMensal : null}
           />
           <div className="mt-4 flex justify-center">
-            <Button variant="ghost" onClick={restaurarExemplo}>
+            <Button variant="ghost" onClick={recomecar}>
               <RotateCcw aria-hidden className="size-4" />
-              Voltar ao exemplo
+              {custosDoCadastro ? "Voltar aos meus custos" : "Voltar ao exemplo"}
             </Button>
           </div>
         </div>
@@ -318,6 +368,29 @@ function Secao({
         {children}
       </section>
     </Card>
+  );
+}
+
+/** Atalhos para preencher um campo com um valor do cadastro. */
+function Sugestoes({ titulo, itens }: { titulo: string; itens: { rotulo: string; aplicar: () => void }[] }) {
+  if (itens.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-ink-muted">{titulo}</p>
+      <ul className="flex flex-wrap gap-2">
+        {itens.map((s) => (
+          <li key={s.rotulo}>
+            <button
+              type="button"
+              onClick={s.aplicar}
+              className="min-h-11 rounded-xl bg-surface px-3 text-left text-sm text-brand shadow-raised-sm hover:text-brand-strong active:shadow-inset"
+            >
+              Usar {s.rotulo}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -3,6 +3,118 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      appointments: {
+        Row: {
+          channel_id: string | null;
+          created_at: string;
+          ends_at: string;
+          expected_payment_on: string | null;
+          fee_bps: number;
+          fee_cents: number;
+          fee_fixed_cents: number;
+          id: string;
+          modality: Database["public"]["Enums"]["appointment_modality"];
+          net_cents: number | null;
+          notes: string | null;
+          office_id: string | null;
+          paid_at: string | null;
+          patient_id: string | null;
+          payout_days: number;
+          price_cents: number;
+          service_id: string | null;
+          starts_at: string;
+          status: Database["public"]["Enums"]["appointment_status"];
+          title: string | null;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          channel_id?: string | null;
+          created_at?: string;
+          ends_at: string;
+          expected_payment_on?: string | null;
+          fee_bps?: number;
+          fee_cents?: number;
+          fee_fixed_cents?: number;
+          id?: string;
+          modality?: Database["public"]["Enums"]["appointment_modality"];
+          net_cents?: never;
+          notes?: string | null;
+          office_id?: string | null;
+          paid_at?: string | null;
+          patient_id?: string | null;
+          payout_days?: number;
+          price_cents: number;
+          service_id?: string | null;
+          starts_at: string;
+          status?: Database["public"]["Enums"]["appointment_status"];
+          title?: string | null;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          channel_id?: string | null;
+          created_at?: string;
+          ends_at?: string;
+          expected_payment_on?: string | null;
+          fee_bps?: number;
+          fee_cents?: number;
+          fee_fixed_cents?: number;
+          id?: string;
+          modality?: Database["public"]["Enums"]["appointment_modality"];
+          net_cents?: never;
+          notes?: string | null;
+          office_id?: string | null;
+          paid_at?: string | null;
+          patient_id?: string | null;
+          payout_days?: number;
+          price_cents?: number;
+          service_id?: string | null;
+          starts_at?: string;
+          status?: Database["public"]["Enums"]["appointment_status"];
+          title?: string | null;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointments_workspace_id_channel_id_fkey";
+            columns: ["workspace_id", "channel_id"];
+            isOneToOne: false;
+            referencedRelation: "channels";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "appointments_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointments_workspace_id_office_id_fkey";
+            columns: ["workspace_id", "office_id"];
+            isOneToOne: false;
+            referencedRelation: "offices";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "appointments_workspace_id_patient_id_fkey";
+            columns: ["workspace_id", "patient_id"];
+            isOneToOne: false;
+            referencedRelation: "patients";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "appointments_workspace_id_service_id_fkey";
+            columns: ["workspace_id", "service_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["workspace_id", "id"];
+          },
+        ];
+      };
       audit_log: {
         Row: {
           action: string;
@@ -464,6 +576,8 @@ export type Database = {
       [_ in never]: never;
     };
     Enums: {
+      appointment_modality: "in_person" | "online";
+      appointment_status: "scheduled" | "done" | "no_show" | "cancelled";
       channel_kind: "private" | "platform" | "insurance";
       cost_kind: "fixed" | "variable";
       cost_recurrence: "monthly" | "yearly";
@@ -577,6 +691,8 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      appointment_modality: ["in_person", "online"],
+      appointment_status: ["scheduled", "done", "no_show", "cancelled"],
       channel_kind: ["private", "platform", "insurance"],
       cost_kind: ["fixed", "variable"],
       cost_recurrence: ["monthly", "yearly"],
