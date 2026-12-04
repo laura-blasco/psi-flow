@@ -1,35 +1,47 @@
 @import "tailwindcss";
 
 /*
- * Sistema visual do Sincro: neumorfismo suave em tons quentes com bordô.
+ * Sistema visual do Sincro: delicado e acolhedor. Fundo pêssego/rosado,
+ * superfícies creme com relevo suave (neumorfismo leve) e bordô como marca.
  * Regras: contraste de texto AA (>= 4.5:1), alvos de toque >= 44px,
  * bordô = marca/ação (nunca "erro"); positivo = oliva; erro = laranja-queimado.
+ * Contrastes sobre a superfície #f8ede8: ink 12,3:1 · ink-muted 6,4:1 ·
+ * brand 8,7:1 · danger 5,2:1 · positive 5,3:1.
  */
 @theme {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 
-  --color-surface: #ece8e6;
-  --color-surface-raised: #f2efed;
+  --color-surface: #f8ede8;
+  --color-surface-raised: #fdf8f5;
   --color-ink: #2f2a2c;
   --color-ink-muted: #5c5457;
-  --color-line: #d6cfcc;
+  --color-line: #ecd9d2;
 
   --color-brand: #7a1f3d;
   --color-brand-strong: #5e1830;
-  --color-brand-soft: #f3e3e8;
+  --color-brand-soft: #f6dfe4;
   --color-on-brand: #ffffff;
 
-  --color-positive: #3f7a5a;
+  /* Acentos decorativos (nunca para texto): tirados da ilustração. */
+  --color-peach: #f6cfb9;
+  --color-blush: #efc3cf;
+  --color-sage: #dce6d6;
+
+  --color-positive: #376d50;
   --color-danger: #b23a0a;
-  --color-danger-soft: #fbe6dc;
+  --color-danger-soft: #fbe3d8;
 
-  --radius-card: 1.25rem;
+  --radius-card: 1.5rem;
 
-  --shadow-raised: 6px 6px 12px rgb(120 96 102 / 0.18), -6px -6px 12px rgb(255 255 255 / 0.75);
-  --shadow-raised-sm: 3px 3px 6px rgb(120 96 102 / 0.16), -3px -3px 6px rgb(255 255 255 / 0.8);
-  --shadow-inset: inset 3px 3px 6px rgb(120 96 102 / 0.16), inset -3px -3px 6px rgb(255 255 255 / 0.75);
+  --shadow-raised: 8px 8px 18px rgb(176 120 108 / 0.16), -6px -6px 14px rgb(255 255 255 / 0.8);
+  --shadow-raised-sm: 3px 3px 8px rgb(176 120 108 / 0.16), -3px -3px 8px rgb(255 255 255 / 0.85);
+  --shadow-lifted: 12px 14px 28px rgb(176 120 108 / 0.22), -6px -6px 14px rgb(255 255 255 / 0.85);
+  --shadow-inset: inset 3px 3px 7px rgb(176 120 108 / 0.16), inset -3px -3px 7px rgb(255 255 255 / 0.8);
+  --shadow-brand: 0 8px 18px -6px rgb(122 31 61 / 0.45);
 
   --animate-flutuar: flutuar 5s ease-in-out infinite;
+  --animate-surgir: surgir 0.35s cubic-bezier(0.2, 0, 0, 1) both;
+  --animate-pulinho: pulinho 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 
   @keyframes flutuar {
     0%,
@@ -40,17 +52,24 @@
       transform: translateY(-8px);
     }
   }
-}
-
-/*
- * Tema acolhedor das telas públicas (entrar, criar conta): pêssego e rosado
- * em volta, bordô continua sendo a marca. Só troca as superfícies, então o
- * texto mantém o contraste AA (ink-muted sobre #f8ede8 ≈ 6,4:1).
- */
-.tema-acolhedor {
-  --color-surface: #f8ede8;
-  --color-surface-raised: #fcf6f3;
-  background: linear-gradient(140deg, #fae8df 0%, #f6ddd6 55%, #f2d8de 100%);
+  @keyframes surgir {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes pulinho {
+    0% {
+      transform: scale(0.85);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
 }
 
 @layer base {
@@ -59,6 +78,8 @@
   }
   body {
     @apply bg-surface font-sans text-ink antialiased;
+    background-image: linear-gradient(140deg, #fae8df 0%, #f7e0d9 50%, #f3dbe0 100%);
+    background-attachment: fixed;
     overscroll-behavior-y: none;
   }
   :focus-visible {

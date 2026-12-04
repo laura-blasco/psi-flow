@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import type { SelectHTMLAttributes } from "react";
 
 import { cn } from "./cn";
+import { inputBase, inputError } from "./input-styles";
 
 type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;
@@ -24,10 +25,7 @@ export function Select({ label, name, options, error, className, id, ...props }:
           name={name}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${inputId}-erro` : undefined}
-          className={cn(
-            "min-h-11 w-full appearance-none rounded-xl bg-surface py-2 pr-10 pl-4 text-base text-ink shadow-inset outline-none",
-            error && "ring-2 ring-danger",
-          )}
+          className={cn(inputBase, "appearance-none py-2 pr-10 pl-4", error && inputError)}
           {...props}
         >
           {options.map((o) => (
