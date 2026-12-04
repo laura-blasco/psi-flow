@@ -5,3 +5,4 @@ package-lock.json
 supabase/.temp
 supabase/config.jsonc
 *.sql
+supabase/templates
