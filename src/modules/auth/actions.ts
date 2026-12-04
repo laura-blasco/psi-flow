@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { siteUrl } from "@/lib/env";
+import { VERSAO_DOCUMENTOS } from "@/modules/legal/responsavel";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { safeRedirectPath, signInSchema, signUpSchema, toFieldErrors, type FormState } from "./schemas";
@@ -41,7 +42,12 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      data: { full_name: parsed.data.fullName },
+      data: {
+        full_name: parsed.data.fullName,
+        // Prova do aceite (LGPD): qual versão dos termos e da política foi aceita, e quando.
+        terms_version: VERSAO_DOCUMENTOS,
+        terms_accepted_at: new Date().toISOString(),
+      },
       emailRedirectTo: `${siteUrl()}/auth/confirmar`,
     },
   });

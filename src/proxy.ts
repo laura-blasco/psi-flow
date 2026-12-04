@@ -5,7 +5,15 @@ import { buildContentSecurityPolicy, generateNonce } from "@/lib/security/csp";
 import { refreshSession } from "@/lib/supabase/proxy";
 
 /** Rotas acessíveis sem login. Todo o resto exige sessão válida. */
-const PUBLIC_PATHS = ["/entrar", "/criar-conta", "/auth/confirmar", "/verifique-seu-email", "/esqueci-a-senha"];
+const PUBLIC_PATHS = [
+  "/entrar",
+  "/criar-conta",
+  "/auth/confirmar",
+  "/verifique-seu-email",
+  "/esqueci-a-senha",
+  "/privacidade",
+  "/termos",
+];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

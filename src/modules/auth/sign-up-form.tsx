@@ -54,8 +54,19 @@ export function SignUpForm() {
           <label className="flex min-h-11 items-start gap-3 text-sm">
             <input type="checkbox" name="acceptTerms" className="mt-0.5 size-5 shrink-0 accent-brand" />
             <span>
-              Li e aceito os termos de uso e a política de privacidade. Entendo que os dados dos meus pacientes ficam
-              armazenados no Brasil e protegidos conforme a LGPD.
+              Li e aceito os{" "}
+              <Link href="/termos" target="_blank" className="font-semibold text-brand underline underline-offset-4">
+                termos de uso
+              </Link>{" "}
+              e a{" "}
+              <Link
+                href="/privacidade"
+                target="_blank"
+                className="font-semibold text-brand underline underline-offset-4"
+              >
+                política de privacidade
+              </Link>
+              . Entendo que os dados dos meus pacientes ficam armazenados no Brasil e protegidos conforme a LGPD.
             </span>
           </label>
           {state.fieldErrors?.acceptTerms && (
