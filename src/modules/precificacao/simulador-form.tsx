@@ -1,0 +1,423 @@
+"use client";
+
+import { CalendarRange, Plus, Receipt, Target, Trash2, Wallet } from "lucide-react";
+import { useId, useMemo, useState, type ReactNode } from "react";
+
+import { cents, formatBRL, type Cents } from "@/lib/format/money";
+import { Button } from "@/ui/button";
+import { Card } from "@/ui/card";
+import { cn } from "@/ui/cn";
+import { Field } from "@/ui/field";
+
+import { CAMPOS_INICIAIS, lerCampos, type CamposSimulador, type ErrosCampos } from "./campos";
+import { simular, somarCustos, type ResultadoSimulador } from "./simulador";
+
+const sessoes = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "sessão" : "sessões"}`;
+
+export function SimuladorForm() {
+  const [campos, setCampos] = useState<CamposSimulador>(CAMPOS_INICIAIS);
+  const novoId = useId();
+  const [contador, setContador] = useState(0);
+
+  const set =
+    <K extends keyof CamposSimulador>(campo: K) =>
+    (ev: { target: { value: string } }) =>
+      setCampos((c) => ({ ...c, [campo]: ev.target.value }));
+
+  const leitura = useMemo(() => lerCampos(campos), [campos]);
+  const simulacao = useMemo(() => (leitura.ok ? simular(leitura.entrada) : null), [leitura]);
+  const erros: ErrosCampos = leitura.ok ? {} : leitura.erros;
+  const resultado = simulacao?.ok ? simulacao.resultado : null;
+
+  const totalCustos = leitura.ok ? somarCustos(leitura.entrada.custosFixos) : null;
+
+  function alterarCusto(id: string, campo: "rotulo" | "valor", valor: string) {
+    setCampos((c) => ({ ...c, custos: c.custos.map((item) => (item.id === id ? { ...item, [campo]: valor } : item)) }));
+  }
+
+  function adicionarCusto() {
+    setContador((n) => n + 1);
+    setCampos((c) => ({ ...c, custos: [...c.custos, { id: `${novoId}-${contador}`, rotulo: "", valor: "" }] }));
+  }
+
+  function removerCusto(id: string) {
+    setCampos((c) => ({ ...c, custos: c.custos.filter((item) => item.id !== id) }));
+  }
+
+  return (
+    <div className="space-y-6 sm:space-y-8">
+      <div>
+        <p className="text-xs font-semibold tracking-wider text-brand uppercase">Financeiro</p>
+        <h1 className="text-2xl font-bold tracking-tight">Simulador de hora clínica</h1>
+        <p className="mt-1 text-sm text-ink-muted">
+          Descubra o menor preço por sessão que paga suas contas e chega na sua meta, e quantos atendimentos cabem na
+          sua agenda. Nada aqui é salvo: ajuste à vontade.
+        </p>
+      </div>
+
+      {/* Resumo fixo no celular, para ver o efeito de cada campo enquanto digita. */}
+      <div className="sticky top-16 z-20 -mx-5 bg-surface/95 px-5 py-2 backdrop-blur-md sm:-mx-8 sm:px-8 lg:hidden">
+        <a
+          href="#resultado"
+          className="flex min-h-11 items-center justify-between rounded-xl bg-brand px-4 py-2 text-on-brand shadow-raised-sm"
+        >
+          <span className="text-xs font-semibold">Preço mínimo · ver detalhes</span>
+          <span className="text-lg font-bold tabular-nums">{resultado ? formatBRL(resultado.precoMinimo) : "—"}</span>
+        </a>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+        <div className="space-y-6 lg:col-span-7">
+          <Secao icone={Receipt} titulo="Custos fixos do mês" id="sec-custos">
+            <p className="text-sm text-ink-muted">
+              Tudo que você paga todo mês, atendendo ou não. Em breve, os custos dos seus consultórios entram aqui
+              sozinhos.
+            </p>
+            <ul className="space-y-4">
+              {campos.custos.map((item, i) => (
+                <li
+                  key={item.id}
+                  className="grid grid-cols-[1fr_auto] items-end gap-x-2 gap-y-3 sm:grid-cols-[1fr_9rem_auto]"
+                >
+                  <Field
+                    label={`Custo ${i + 1}`}
+                    name={`custo-rotulo-${item.id}`}
+                    value={item.rotulo}
+                    placeholder="Ex.: aluguel"
+                    autoComplete="off"
+                    maxLength={80}
+                    onChange={(ev) => alterarCusto(item.id, "rotulo", ev.target.value)}
+                    className="col-span-2 sm:col-span-1"
+                  />
+                  <Field
+                    label="Valor por mês (R$)"
+                    name={`custo-valor-${item.id}`}
+                    value={item.valor}
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    autoComplete="off"
+                    error={erros[`custo-${item.id}`]}
+                    onChange={(ev) => alterarCusto(item.id, "valor", ev.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removerCusto(item.id)}
+                    aria-label={`Remover ${item.rotulo || `custo ${i + 1}`}`}
+                    className={cn(
+                      "flex size-11 items-center justify-center rounded-xl text-ink-muted hover:text-ink",
+                      erros[`custo-${item.id}`] && "mb-5",
+                    )}
+                  >
+                    <Trash2 aria-hidden className="size-5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Button variant="soft" onClick={adicionarCusto}>
+                <Plus aria-hidden className="size-4" />
+                Adicionar custo
+              </Button>
+              <p className="text-sm">
+                Total: <strong className="tabular-nums">{totalCustos !== null ? formatBRL(totalCustos) : "—"}</strong>
+              </p>
+            </div>
+            {erros.custos && <Erro>{erros.custos}</Erro>}
+          </Secao>
+
+          <Secao icone={Target} titulo="Sua meta" id="sec-meta">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Quanto quer ganhar por mês (R$)"
+                name="meta"
+                value={campos.meta}
+                onChange={set("meta")}
+                inputMode="decimal"
+                hint="Já livre de custos e impostos."
+                error={erros.meta}
+              />
+              <Field
+                label="Quanto cobra hoje por sessão (R$)"
+                name="precoAtual"
+                value={campos.precoAtual}
+                onChange={set("precoAtual")}
+                inputMode="decimal"
+                placeholder="Opcional"
+                hint="Para comparar com o sugerido."
+                error={erros.precoAtual}
+              />
+            </div>
+          </Secao>
+
+          <Secao icone={Wallet} titulo="Impostos e taxas" id="sec-impostos">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field
+                label="Imposto (%)"
+                name="imposto"
+                value={campos.imposto}
+                onChange={set("imposto")}
+                inputMode="decimal"
+                hint="Ex.: 6 no Simples."
+                error={erros.imposto}
+              />
+              <Field
+                label="Taxas (%)"
+                name="taxas"
+                value={campos.taxas}
+                onChange={set("taxas")}
+                inputMode="decimal"
+                hint="Cartão ou plataforma."
+                error={erros.taxas}
+              />
+              <Field
+                label="Custo por sessão (R$)"
+                name="custoPorSessao"
+                value={campos.custoPorSessao}
+                onChange={set("custoPorSessao")}
+                inputMode="decimal"
+                hint="Ex.: sala por hora."
+                error={erros.custoPorSessao}
+              />
+            </div>
+          </Secao>
+
+          <Secao icone={CalendarRange} titulo="Sua agenda" id="sec-agenda">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <Field
+                label="Dias por semana"
+                name="diasPorSemana"
+                value={campos.diasPorSemana}
+                onChange={set("diasPorSemana")}
+                inputMode="numeric"
+                error={erros.diasPorSemana}
+              />
+              <Field
+                label="Horas por dia"
+                name="horasPorDia"
+                value={campos.horasPorDia}
+                onChange={set("horasPorDia")}
+                inputMode="decimal"
+                hint="Ex.: 6 ou 6:30"
+                error={erros.horasPorDia}
+              />
+              <Field
+                label="Sessão (min)"
+                name="duracaoSessao"
+                value={campos.duracaoSessao}
+                onChange={set("duracaoSessao")}
+                inputMode="numeric"
+                error={erros.duracaoSessao}
+              />
+              <Field
+                label="Intervalo (min)"
+                name="intervalo"
+                value={campos.intervalo}
+                onChange={set("intervalo")}
+                inputMode="numeric"
+                error={erros.intervalo}
+              />
+              <Field
+                label="Semanas no ano"
+                name="semanasPorAno"
+                value={campos.semanasPorAno}
+                onChange={set("semanasPorAno")}
+                inputMode="numeric"
+                hint="Tire férias e feriados."
+                error={erros.semanasPorAno}
+              />
+              <Field
+                label="Ocupação (%)"
+                name="ocupacao"
+                value={campos.ocupacao}
+                onChange={set("ocupacao")}
+                inputMode="decimal"
+                hint="Horários que viram sessão paga."
+                error={erros.ocupacao}
+              />
+            </div>
+          </Secao>
+        </div>
+
+        <div className="lg:sticky lg:top-20 lg:col-span-5">
+          <Resultado
+            resultado={resultado}
+            agendaVazia={simulacao?.ok === false}
+            temErros={!leitura.ok}
+            meta={leitura.ok ? leitura.entrada.metaRendaMensal : null}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Secao({
+  icone: Icone,
+  titulo,
+  id,
+  children,
+}: {
+  icone: typeof Receipt;
+  titulo: string;
+  id: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card>
+      <section aria-labelledby={id} className="space-y-4">
+        <h2 id={id} className="flex items-center gap-3 font-semibold">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-surface text-brand shadow-raised-sm">
+            <Icone aria-hidden className="size-4" />
+          </span>
+          {titulo}
+        </h2>
+        {children}
+      </section>
+    </Card>
+  );
+}
+
+function Erro({ children }: { children: ReactNode }) {
+  return <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger">{children}</p>;
+}
+
+function Resultado({
+  resultado,
+  agendaVazia,
+  temErros,
+  meta,
+}: {
+  resultado: ResultadoSimulador | null;
+  agendaVazia: boolean;
+  temErros: boolean;
+  meta: Cents | null;
+}) {
+  return (
+    <Card id="resultado" aria-live="polite" className="scroll-mt-32 space-y-6">
+      <h2 className="sr-only">Resultado</h2>
+      {temErros && <Erro>Corrija os campos destacados para ver o resultado.</Erro>}
+      {agendaVazia && (
+        <Erro>Com essa agenda e ocupação não sobra nenhuma sessão no mês. Aumente horas ou ocupação.</Erro>
+      )}
+      {resultado && meta !== null && <Conteudo r={resultado} meta={meta} />}
+    </Card>
+  );
+}
+
+function Conteudo({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
+  const c = r.composicao;
+  const partes = [
+    { rotulo: "Sua renda", valor: c.renda, cor: "bg-brand" },
+    { rotulo: "Custos fixos", valor: c.custosFixos, cor: "bg-brand/45" },
+    { rotulo: "Imposto", valor: c.imposto, cor: "bg-ink-muted" },
+    { rotulo: "Taxas", valor: c.taxas, cor: "bg-ink-muted/50" },
+    { rotulo: "Custo da sessão", valor: c.custoPorSessao, cor: "bg-line" },
+  ].filter((p) => p.valor > 0);
+
+  return (
+    <>
+      <div className="space-y-1">
+        <p className="text-sm font-semibold text-ink-muted">Preço mínimo por sessão</p>
+        <p className="text-4xl font-bold tracking-tight text-brand tabular-nums">{formatBRL(r.precoMinimo)}</p>
+        <p className="text-sm text-ink-muted">
+          Paga {formatBRL(r.custosFixosMes)} de custos e entrega {formatBRL(meta)} por mês com{" "}
+          {sessoes(r.capacidade.sessoesRealizadasMes)}.
+        </p>
+      </div>
+
+      <div className="rounded-xl bg-surface p-4 shadow-inset">
+        <p className="text-sm">
+          Abaixo de <strong className="tabular-nums">{formatBRL(r.precoEquilibrio)}</strong> você paga para trabalhar: é
+          o valor que só cobre os custos.
+        </p>
+      </div>
+
+      {c.preco > 0 && (
+        <section aria-labelledby="res-composicao" className="space-y-3">
+          <h3 id="res-composicao" className="text-sm font-semibold text-ink-muted">
+            Para onde vai cada sessão
+          </h3>
+          <div aria-hidden className="flex h-3 overflow-hidden rounded-full bg-surface shadow-inset">
+            {partes.map((p) => (
+              <span key={p.rotulo} className={p.cor} style={{ width: `${(p.valor / c.preco) * 100}%` }} />
+            ))}
+          </div>
+          <dl className="space-y-1.5 text-sm">
+            {partes.map((p) => (
+              <div key={p.rotulo} className="flex items-center justify-between gap-3">
+                <dt className="flex items-center gap-2">
+                  <span aria-hidden className={cn("size-2.5 rounded-full", p.cor)} />
+                  {p.rotulo}
+                </dt>
+                <dd className="tabular-nums">{formatBRL(p.valor)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      <section aria-labelledby="res-agenda" className="space-y-2">
+        <h3 id="res-agenda" className="text-sm font-semibold text-ink-muted">
+          Sua agenda
+        </h3>
+        <dl className="grid grid-cols-3 gap-2 text-center">
+          <Numero rotulo="por dia" valor={r.capacidade.sessoesPorDia} />
+          <Numero rotulo="por semana" valor={r.capacidade.sessoesPorSemana} />
+          <Numero rotulo="por mês" valor={r.capacidade.sessoesNaAgendaMes} />
+        </dl>
+        <p className="text-sm text-ink-muted">
+          Cabem {sessoes(r.capacidade.sessoesNaAgendaMes)} por mês. Com a ocupação informada, contamos{" "}
+          {sessoes(r.capacidade.sessoesRealizadasMes)} pagas.
+        </p>
+      </section>
+
+      {r.precoAtual && <PrecoAtual r={r} />}
+    </>
+  );
+}
+
+function Numero({ rotulo, valor }: { rotulo: string; valor: number }) {
+  return (
+    <div className="rounded-xl bg-surface px-2 py-3 shadow-raised-sm">
+      <dd className="text-xl font-bold tabular-nums">{valor.toLocaleString("pt-BR")}</dd>
+      <dt className="text-xs text-ink-muted">{rotulo}</dt>
+    </div>
+  );
+}
+
+function PrecoAtual({ r }: { r: ResultadoSimulador }) {
+  const p = r.precoAtual!;
+  const capacidade = r.capacidade.sessoesRealizadasMes;
+  const renda = p.rendaNaOcupacao;
+
+  let mensagem: string;
+  if (p.sessoesParaMeta === null) {
+    mensagem = "Com esse preço cada sessão não cobre nem o próprio custo e os impostos.";
+  } else if (p.cabeNaAgenda) {
+    mensagem = `Você chega na meta com ${sessoes(p.sessoesParaMeta)} por mês, e cabem ${capacidade}.`;
+  } else {
+    mensagem = `Para chegar na meta seriam ${sessoes(p.sessoesParaMeta)} por mês, mas só cabem ${capacidade}.`;
+  }
+
+  return (
+    <section
+      aria-labelledby="res-atual"
+      className={cn("space-y-2 rounded-xl p-4", p.cabeNaAgenda ? "bg-brand-soft" : "bg-danger-soft")}
+    >
+      <h3 id="res-atual" className="text-sm font-semibold">
+        Cobrando {formatBRL(p.preco)} hoje
+      </h3>
+      <p className={cn("text-sm", !p.cabeNaAgenda && "font-medium text-danger")}>{mensagem}</p>
+      <p className="text-sm">
+        Na ocupação informada sobram{" "}
+        <strong className={cn("tabular-nums", renda < 0 ? "text-danger" : "text-positive")}>
+          {renda < 0 ? `− ${formatBRL(cents(-renda))}` : formatBRL(renda)}
+        </strong>{" "}
+        por mês.
+      </p>
+      {p.sessoesEquilibrio !== null && (
+        <p className="text-xs text-ink-muted">Os custos se pagam a partir de {sessoes(p.sessoesEquilibrio)}.</p>
+      )}
+    </section>
+  );
+}
