@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { CalmIllustration } from "@/ui/brand/calm-illustration";
 import { Logo } from "@/ui/brand/logo";
 import { SoftBackdrop } from "@/ui/brand/soft-backdrop";
@@ -18,7 +20,23 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
             </p>
           </div>
 
-          <div className="lg:col-start-1 lg:row-start-2">{children}</div>
+          <div className="lg:col-start-1 lg:row-start-2">
+            {children}
+            <nav aria-label="Documentos" className="mt-4 flex flex-wrap justify-center gap-x-6 text-sm">
+              <Link
+                href="/privacidade"
+                className="inline-flex min-h-11 items-center font-medium text-ink-muted hover:text-brand"
+              >
+                Política de privacidade
+              </Link>
+              <Link
+                href="/termos"
+                className="inline-flex min-h-11 items-center font-medium text-ink-muted hover:text-brand"
+              >
+                Termos de uso
+              </Link>
+            </nav>
+          </div>
         </div>
       </div>
     </main>
