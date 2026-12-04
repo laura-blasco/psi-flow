@@ -63,8 +63,9 @@ export async function carregarEntradasDoMes(supabase: Supabase, limites: Limites
   const { data, error } = await supabase
     .from("appointments")
     .select("status, starts_at, office_id, price_cents, fee_cents, net_cents, paid_at")
-    .or(`and(starts_at.gte.${inicio},starts_at.lt.${fim}),and(paid_at.gte.${inicio},paid_at.lt.${fim})`)
+    .or(`and(starts_at.gte."${inicio}",starts_at.lt."${fim}"),and(paid_at.gte."${inicio}",paid_at.lt."${fim}")`)
     .limit(5000);
   if (error) throw new Error("Não foi possível carregar os atendimentos do mês.");
-  return data;
+  // net_cents é coluna gerada (price − fee); o tipo gerado a marca como anulável.
+  return data.map((a) => ({ ...a, net_cents: a.net_cents ?? a.price_cents - a.fee_cents }));
 }
