@@ -1,66 +1,168 @@
+import { Building2, CalendarPlus, Check, ChevronRight, UserPlus } from "lucide-react";
 import type { Metadata } from "next";
-import { CalendarPlus, UserPlus, Building2 } from "lucide-react";
 import Link from "next/link";
 
-import { requireUser } from "@/lib/auth/current-user";
+import { requireWorkspace } from "@/lib/auth/current-workspace";
+import { cents, formatBRL } from "@/lib/format/money";
+import { DayList, type AgendaRow } from "@/modules/agenda/day-list";
+import { firstStepsDone, toReceive } from "@/modules/agenda/painel";
+import { APPOINTMENT_COLUMNS } from "@/modules/agenda/queries";
+import { addDays, formatDayLabel, todayIn, zonedToInstant } from "@/modules/agenda/time";
 import { Card } from "@/ui/card";
+import { cn } from "@/ui/cn";
 
 export const metadata: Metadata = { title: "Painel" };
 
 const FIRST_STEPS = [
   {
+    key: "offices",
     href: "/ajustes/consultorios",
     icon: Building2,
     title: "Cadastre seu consultório",
     text: "Onde você atende e quanto custa manter cada espaço.",
   },
   {
+    key: "patients",
     href: "/pacientes",
     icon: UserPlus,
     title: "Adicione pacientes",
     text: "Só o nome já basta. O resto você completa quando quiser.",
   },
   {
-    href: "/agenda",
+    key: "appointments",
+    href: "/agenda/nova",
     icon: CalendarPlus,
     title: "Marque a primeira consulta",
     text: "Avulsa ou vinculada a um paciente, em poucos toques.",
   },
-];
+] as const;
 
 export default async function PainelPage() {
-  const user = await requireUser();
+  const { user, supabase, workspace } = await requireWorkspace();
+  const tz = workspace.timezone;
   const firstName = user.name.split(" ")[0];
+  const today = todayIn(tz);
+  const in30 = addDays(today, 30);
+
+  const [todayRes, pendingRes, offices, patients, appointments] = await Promise.all([
+    supabase
+      .from("appointments")
+      .select(APPOINTMENT_COLUMNS)
+      .gte("starts_at", zonedToInstant(today, "00:00", tz).toISOString())
+      .lt("starts_at", zonedToInstant(addDays(today, 1), "00:00", tz).toISOString())
+      .order("starts_at"),
+    supabase
+      .from("appointments")
+      .select("status, net_cents, paid_at, expected_payment_on")
+      .is("paid_at", null)
+      .neq("status", "cancelled")
+      .lte("expected_payment_on", in30),
+    supabase.from("offices").select("id", { count: "exact", head: true }).is("archived_at", null),
+    supabase.from("patients").select("id", { count: "exact", head: true }).is("archived_at", null),
+    supabase.from("appointments").select("id", { count: "exact", head: true }),
+  ]);
+
+  const todayRows: AgendaRow[] = todayRes.data ?? [];
+  const pending = toReceive(pendingRes.data ?? [], today, in30);
+  const done = firstStepsDone({
+    offices: offices.count ?? 0,
+    patients: patients.count ?? 0,
+    appointments: appointments.count ?? 0,
+  });
+  const allDone = done.offices && done.patients && done.appointments;
+  const active = todayRows.filter((r) => r.status !== "cancelled");
 
   return (
     <div className="space-y-6 sm:space-y-8">
       <div>
-        <p className="text-xs font-semibold tracking-wider text-brand uppercase">Painel do dia</p>
+        <p className="text-xs font-semibold tracking-wider text-brand uppercase">
+          Painel do dia · {formatDayLabel(today)}
+        </p>
         <h1 className="text-2xl font-bold tracking-tight">Olá, {firstName}</h1>
       </div>
 
-      <section aria-labelledby="primeiros-passos" className="space-y-4">
-        <h2 id="primeiros-passos" className="text-sm font-semibold text-ink-muted">
-          Primeiros passos
-        </h2>
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {FIRST_STEPS.map(({ href, icon: Icon, title, text }) => (
-            <li key={title}>
-              <Link href={href} className="block h-full rounded-card">
-                <Card className="flex h-full items-start gap-4">
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface text-brand shadow-raised-sm">
-                    <Icon aria-hidden className="size-5" />
-                  </span>
-                  <span className="space-y-1">
-                    <span className="block font-semibold">{title}</span>
-                    <span className="block text-sm text-ink-muted">{text}</span>
-                  </span>
-                </Card>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+        <section aria-labelledby="hoje" className="space-y-3 lg:col-span-7">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="hoje" className="text-lg font-bold">
+              Hoje{active.length ? `: ${active.length} ${active.length === 1 ? "consulta" : "consultas"}` : ""}
+            </h2>
+            <Link
+              href={`/agenda?dia=${today}`}
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-brand"
+            >
+              Agenda <ChevronRight aria-hidden className="size-4" />
+            </Link>
+          </div>
+          <DayList rows={todayRows} timeZone={tz} day={today} emptyText="Nenhuma consulta hoje. Aproveite!" />
+        </section>
+
+        <div className="space-y-6 lg:col-span-5">
+          <Card className="space-y-3">
+            <h2 className="text-xs font-semibold tracking-wider text-brand uppercase">A receber</h2>
+            <dl className="grid grid-cols-2 gap-4">
+              <div>
+                <dt className="text-xs text-ink-muted">Em atraso</dt>
+                <dd className={cn("text-xl font-bold tabular-nums", pending.overdue > 0 && "text-danger")}>
+                  {formatBRL(cents(pending.overdue))}
+                </dd>
+                {pending.overdueCount > 0 && (
+                  <dd className="text-xs text-ink-muted">
+                    {pending.overdueCount} {pending.overdueCount === 1 ? "consulta" : "consultas"}
+                  </dd>
+                )}
+              </div>
+              <div>
+                <dt className="text-xs text-ink-muted">Próximos 30 dias</dt>
+                <dd className="text-xl font-bold tabular-nums">{formatBRL(cents(pending.upcoming))}</dd>
+              </div>
+            </dl>
+            <p className="text-xs text-ink-muted">
+              Valores líquidos, já sem as taxas dos canais. Marque “Paga” na consulta quando o dinheiro entrar.
+            </p>
+            <Link
+              href="/financeiro"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand"
+            >
+              Resumo do mês <ChevronRight aria-hidden className="size-4" />
+            </Link>
+          </Card>
+
+          {!allDone && (
+            <section aria-labelledby="primeiros-passos" className="space-y-3">
+              <h2 id="primeiros-passos" className="text-sm font-semibold text-ink-muted">
+                Primeiros passos
+              </h2>
+              <ul className="space-y-3">
+                {FIRST_STEPS.map(({ key, href, icon: Icon, title, text }) => (
+                  <li key={key}>
+                    <Link href={href} className="block rounded-card">
+                      <Card className={cn("flex items-start gap-4", done[key] && "opacity-70")}>
+                        <span
+                          className={cn(
+                            "flex size-11 shrink-0 items-center justify-center rounded-xl shadow-raised-sm",
+                            done[key] ? "bg-positive text-on-brand" : "bg-surface text-brand",
+                          )}
+                        >
+                          {done[key] ? (
+                            <Check aria-label="Feito" className="size-5" />
+                          ) : (
+                            <Icon aria-hidden className="size-5" />
+                          )}
+                        </span>
+                        <span className="space-y-1">
+                          <span className={cn("block font-semibold", done[key] && "line-through")}>{title}</span>
+                          <span className="block text-sm text-ink-muted">{text}</span>
+                        </span>
+                      </Card>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

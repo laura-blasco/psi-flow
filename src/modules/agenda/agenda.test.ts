@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { appointmentFee, appointmentNet, expectedPaymentOn } from "./money";
+import { firstStepsDone, toReceive } from "./painel";
 import { appointmentSchema } from "./schemas";
 import { weekSummary } from "./status";
 import {
@@ -148,5 +149,31 @@ describe("resumo da semana", () => {
         { status: "cancelled", price_cents: 200, net_cents: 180, paid_at: null },
       ]),
     ).toEqual({ count: 2, net: 360, received: 180 });
+  });
+});
+
+describe("painel", () => {
+  it("separa atrasado de próximos 30 dias", () => {
+    const r = toReceive(
+      [
+        { status: "done", net_cents: 100, paid_at: null, expected_payment_on: "2026-12-01" },
+        { status: "no_show", net_cents: 50, paid_at: null, expected_payment_on: "2026-12-04" },
+        { status: "scheduled", net_cents: 70, paid_at: null, expected_payment_on: "2026-12-04" },
+        { status: "done", net_cents: 999, paid_at: "2026-12-02T10:00:00Z", expected_payment_on: "2026-12-01" },
+        { status: "cancelled", net_cents: 999, paid_at: null, expected_payment_on: "2026-12-01" },
+        { status: "scheduled", net_cents: 30, paid_at: null, expected_payment_on: "2027-01-02" },
+        { status: "scheduled", net_cents: 999, paid_at: null, expected_payment_on: "2027-02-01" },
+      ],
+      "2026-12-04",
+      "2027-01-03",
+    );
+    expect(r).toEqual({ overdue: 150, overdueCount: 2, upcoming: 100 });
+  });
+  it("primeiros passos", () => {
+    expect(firstStepsDone({ offices: 1, patients: 2, appointments: 0 })).toEqual({
+      offices: false,
+      patients: true,
+      appointments: false,
+    });
   });
 });

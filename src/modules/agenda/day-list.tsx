@@ -42,11 +42,13 @@ export function DayList({
   busy = [],
   timeZone,
   day,
+  emptyText = "Nenhuma consulta neste dia. Toque em + para marcar.",
 }: {
   rows: AgendaRow[];
   busy?: BusyBlock[];
   timeZone: string;
   day: string;
+  emptyText?: string;
 }) {
   const items: Item[] = [
     ...rows.map((row) => ({ kind: "appointment" as const, at: row.starts_at, row })),
@@ -54,7 +56,7 @@ export function DayList({
   ].sort((a, b) => a.at.localeCompare(b.at));
 
   if (!items.length) {
-    return <EmptyState>Nenhuma consulta neste dia. Toque em + para marcar.</EmptyState>;
+    return <EmptyState>{emptyText}</EmptyState>;
   }
 
   const time = (iso: string | Date) => instantToZoned(iso, timeZone).time;
