@@ -6,6 +6,7 @@ import { useActionState } from "react";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { Field } from "@/ui/field";
+import { PasswordField } from "@/ui/password-field";
 
 import { signIn } from "./actions";
 import type { FormState } from "./schemas";
@@ -16,7 +17,10 @@ export function SignInForm({ voltar, notice }: { voltar?: string; notice?: strin
   return (
     <Card>
       <form action={action} className="space-y-5" noValidate>
-        <h1 className="text-xl font-bold tracking-tight">Entrar</h1>
+        <header className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight">Que bom te ver de novo</h1>
+          <p className="text-sm text-ink-muted">Entre para cuidar da sua agenda e das suas finanças.</p>
+        </header>
         {notice && <p className="rounded-xl bg-brand-soft px-4 py-3 text-sm text-brand-strong">{notice}</p>}
         {state.error && (
           <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
@@ -34,15 +38,14 @@ export function SignInForm({ voltar, notice }: { voltar?: string; notice?: strin
           defaultValue={state.values?.email}
           error={state.fieldErrors?.email}
         />
-        <Field
+        <PasswordField
           label="Senha"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
           error={state.fieldErrors?.password}
         />
-        <Button type="submit" className="w-full" disabled={pending}>
+        <Button type="submit" className="min-h-12 w-full text-base" disabled={pending}>
           {pending ? "Entrando…" : "Entrar"}
         </Button>
         <p className="text-center text-sm text-ink-muted">
