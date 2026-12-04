@@ -36,3 +36,13 @@ export function parseBRL(input: string): Cents | null {
 export function percentOf(value: Cents, percent: number): Cents {
   return cents(Math.round((value * percent) / 100));
 }
+
+/** 15000 → "150,00" (para preencher um campo de formulário). */
+export function centsToInput(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  const negative = value < 0;
+  const abs = Math.abs(value);
+  const inteiro = Math.floor(abs / 100).toLocaleString("pt-BR");
+  const fracao = String(abs % 100).padStart(2, "0");
+  return `${negative ? "-" : ""}${inteiro},${fracao}`;
+}
