@@ -446,11 +446,11 @@ function Resultado({
 function Conteudo({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
   const c = r.composicao;
   const partes = [
-    { rotulo: "Sua renda", valor: c.renda, cor: "bg-brand" },
-    { rotulo: "Custos fixos", valor: c.custosFixos, cor: "bg-brand/45" },
-    { rotulo: "Imposto", valor: c.imposto, cor: "bg-ink-muted" },
-    { rotulo: "Taxas", valor: c.taxas, cor: "bg-ink-muted/50" },
-    { rotulo: "Custo da sessão", valor: c.custoPorSessao, cor: "bg-line" },
+    { rotulo: "Sua renda", valor: c.renda, cor: "bg-brand", fill: "fill-brand" },
+    { rotulo: "Custos fixos", valor: c.custosFixos, cor: "bg-brand/45", fill: "fill-brand/45" },
+    { rotulo: "Imposto", valor: c.imposto, cor: "bg-ink-muted", fill: "fill-ink-muted" },
+    { rotulo: "Taxas", valor: c.taxas, cor: "bg-ink-muted/50", fill: "fill-ink-muted/50" },
+    { rotulo: "Custo da sessão", valor: c.custoPorSessao, cor: "bg-line", fill: "fill-line" },
   ].filter((p) => p.valor > 0);
 
   return (
@@ -478,10 +478,13 @@ function Conteudo({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
           <h3 id="res-composicao" className="text-sm font-semibold text-ink-muted">
             Para onde vai cada sessão
           </h3>
-          <div aria-hidden className="flex h-3 overflow-hidden rounded-full bg-surface shadow-inset">
-            {partes.map((p) => (
-              <span key={p.rotulo} className={p.cor} style={{ width: `${(p.valor / c.preco) * 100}%` }} />
-            ))}
+          {/* SVG com atributos de largura: a CSP com nonce bloqueia style="" vindo do servidor. */}
+          <div aria-hidden className="h-3 overflow-hidden rounded-full bg-surface shadow-inset">
+            <svg className="block size-full" viewBox="0 0 1000 12" preserveAspectRatio="none">
+              {barras(partes, c.preco).map((b) => (
+                <rect key={b.rotulo} x={b.x} width={b.largura} height="12" className={b.fill} />
+              ))}
+            </svg>
           </div>
           <dl className="space-y-1.5 text-sm">
             {partes.map((p) => (
@@ -561,4 +564,15 @@ function PrecoAtual({ r }: { r: ResultadoSimulador }) {
       )}
     </section>
   );
+}
+
+/** Posição e largura (em milésimos) de cada parte da barra de composição. */
+function barras<T extends { valor: number }>(partes: T[], total: number) {
+  let x = 0;
+  return partes.map((p) => {
+    const largura = total > 0 ? Math.max(0, (p.valor / total) * 1000) : 0;
+    const out = { ...p, x, largura };
+    x += largura;
+    return out;
+  });
 }

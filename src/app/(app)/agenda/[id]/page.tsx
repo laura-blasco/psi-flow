@@ -1,0 +1,122 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+
+import { requireWorkspace } from "@/lib/auth/current-workspace";
+import { cents, centsToInput, formatBRL } from "@/lib/format/money";
+import { deleteAppointment } from "@/modules/agenda/actions";
+import { AppointmentForm } from "@/modules/agenda/appointment-form";
+import { loadFormOptions } from "@/modules/agenda/queries";
+import { STATUS_LABEL } from "@/modules/agenda/status";
+import { StatusButtons } from "@/modules/agenda/status-buttons";
+import { formatDayLabel, instantToZoned, isLocalDate, minutesBetween } from "@/modules/agenda/time";
+import { Card } from "@/ui/card";
+import { ActionForm, SubmitButton } from "@/ui/form/action-form";
+import { PageHeader } from "@/ui/page-header";
+
+// O título da aba não leva o nome da paciente.
+export const metadata: Metadata = { title: "Consulta" };
+
+export default async function ConsultaPage({ params, searchParams }: PageProps<"/agenda/[id]">) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  if (!z.uuid().safeParse(id).success) notFound();
+
+  const ctx = await requireWorkspace();
+  const { supabase, workspace } = ctx;
+  const tz = workspace.timezone;
+
+  const [{ data: appt }, options] = await Promise.all([
+    supabase
+      .from("appointments")
+      .select(
+        "id, patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, status, price_cents, fee_cents, net_cents, expected_payment_on, paid_at, notes, patient:patients(full_name)",
+      )
+      .eq("id", id)
+      .maybeSingle(),
+    loadFormOptions(ctx),
+  ]);
+  if (!appt) notFound();
+
+  const start = instantToZoned(appt.starts_at, tz);
+  const back = typeof query.dia === "string" && isLocalDate(query.dia) ? query.dia : start.date;
+
+  // Cadastros arquivados continuam aparecendo na consulta que já os usa.
+  const ensure = <T extends { id: string }>(list: T[], id: string | null, fallback: (id: string) => T) =>
+    id && !list.some((x) => x.id === id) ? [...list, fallback(id)] : list;
+  const formOptions = {
+    ...options,
+    patients: ensure(options.patients, appt.patient_id, (pid) => ({
+      id: pid,
+      name: appt.patient?.full_name ?? "Paciente arquivada",
+    })),
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={appt.patient?.full_name ?? appt.title ?? "Consulta"}
+        eyebrow={`${formatDayLabel(start.date)} · ${start.time} · ${STATUS_LABEL[appt.status]}`}
+        back={{ href: `/agenda?dia=${back}`, label: "Agenda" }}
+      />
+
+      <Card className="space-y-4">
+        <StatusButtons id={appt.id} status={appt.status} paid={Boolean(appt.paid_at)} />
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <div>
+            <dt className="text-xs text-ink-muted">Valor</dt>
+            <dd className="font-semibold">{formatBRL(cents(appt.price_cents))}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-ink-muted">Taxa</dt>
+            <dd className="font-semibold">{formatBRL(cents(appt.fee_cents))}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-ink-muted">Líquido</dt>
+            <dd className="font-semibold">{formatBRL(cents(appt.net_cents ?? 0))}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-ink-muted">{appt.paid_at ? "Recebido em" : "Previsto para"}</dt>
+            <dd className="font-semibold">
+              {appt.paid_at
+                ? formatDayLabel(instantToZoned(appt.paid_at, tz).date)
+                : appt.expected_payment_on
+                  ? formatDayLabel(appt.expected_payment_on)
+                  : "—"}
+            </dd>
+          </div>
+        </dl>
+      </Card>
+
+      <Card>
+        <h2 className="mb-4 text-lg font-bold">Editar ou remarcar</h2>
+        <AppointmentForm
+          options={formOptions}
+          initial={{
+            id: appt.id,
+            patientId: appt.patient_id ?? "",
+            title: appt.title ?? "",
+            serviceId: appt.service_id ?? "",
+            officeId: appt.office_id ?? "",
+            channelId: appt.channel_id ?? "",
+            modality: appt.modality,
+            date: start.date,
+            time: start.time,
+            durationMinutes: String(minutesBetween(appt.starts_at, appt.ends_at)),
+            price: centsToInput(appt.price_cents),
+            notes: appt.notes ?? "",
+          }}
+        />
+      </Card>
+
+      {appt.status === "cancelled" && (
+        <ActionForm action={deleteAppointment}>
+          <input type="hidden" name="id" value={appt.id} />
+          <input type="hidden" name="dia" value={back} />
+          <SubmitButton variant="ghost" pendingText="Apagando…" className="text-danger">
+            Apagar consulta cancelada de vez
+          </SubmitButton>
+        </ActionForm>
+      )}
+    </div>
+  );
+}

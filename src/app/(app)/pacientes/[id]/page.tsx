@@ -1,10 +1,13 @@
-import { ExternalLink, Mail, MessageCircle, Phone, Trash2 } from "lucide-react";
+import { CalendarPlus, ExternalLink, Mail, MessageCircle, Phone, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { formatDateTime } from "@/lib/format/date";
+import { STATUS_LABEL } from "@/modules/agenda/status";
+import { formatDayLabel, instantToZoned } from "@/modules/agenda/time";
 import {
   addPatientLink,
   addPatientNote,
@@ -37,7 +40,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
   if (!z.uuid().safeParse(id).success) notFound();
 
   const { supabase, workspace } = await requireWorkspace();
-  const [{ data: patient }, { data: links }, { data: notes }] = await Promise.all([
+  const [{ data: patient }, { data: links }, { data: notes }, { data: appointments }] = await Promise.all([
     supabase
       .from("patients")
       .select("id, full_name, phone, email, address, summary, archived_at, created_at")
@@ -49,6 +52,12 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
       .select("id, body, created_at")
       .eq("patient_id", id)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("appointments")
+      .select("id, starts_at, status, paid_at")
+      .eq("patient_id", id)
+      .order("starts_at", { ascending: false })
+      .limit(8),
   ]);
   if (!patient) notFound();
 
@@ -85,6 +94,42 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
           )}
         </nav>
       )}
+
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-xs font-semibold tracking-wider text-brand uppercase">Consultas</h2>
+          {!patient.archived_at && (
+            <Link href={`/agenda/nova?paciente=${patient.id}`} className={`${quickAction} flex-none`}>
+              <CalendarPlus aria-hidden className="size-4" /> Marcar consulta
+            </Link>
+          )}
+        </div>
+        {appointments?.length ? (
+          <ul className="divide-y divide-line/60">
+            {appointments.map((a) => {
+              const at = instantToZoned(a.starts_at, workspace.timezone);
+              return (
+                <li key={a.id}>
+                  <Link
+                    href={`/agenda/${a.id}`}
+                    className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm"
+                  >
+                    <span>
+                      {formatDayLabel(at.date)} · {at.time}
+                    </span>
+                    <span className="text-ink-muted">
+                      {STATUS_LABEL[a.status]}
+                      {a.paid_at ? " · paga" : ""}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="text-sm text-ink-muted">Nenhuma consulta ainda.</p>
+        )}
+      </Card>
 
       {patient.summary && (
         <Card>
