@@ -1,11 +1,11 @@
 import { z } from "zod";
 
-const email = z.string().trim().toLowerCase().max(254).pipe(z.email("Informe um e-mail válido."));
+export const email = z.string().trim().toLowerCase().max(254).pipe(z.email("Informe um e-mail válido."));
 
 /** Mesma regra configurada no Supabase Auth (supabase/config.jsonc). */
 export const PASSWORD_MIN_LENGTH = 10;
 
-const password = z
+export const password = z
   .string()
   .min(PASSWORD_MIN_LENGTH, `A senha precisa ter pelo menos ${PASSWORD_MIN_LENGTH} caracteres.`)
   .max(72, "A senha pode ter no máximo 72 caracteres.")
