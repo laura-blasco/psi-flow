@@ -4,13 +4,16 @@
  */
 export type BasisPoints = number & { readonly __brand: "BasisPoints" };
 
+/** 100% em pontos-base. */
+export const BPS_100 = 10_000;
+
 /** "2,9" ou "2,9%" → 290. Aceita até duas casas decimais, de 0 a 100. Retorna null se inválido. */
 export function parsePercentToBps(input: string): BasisPoints | null {
   const cleaned = input.replace(/%|\s/g, "").replace(".", ",");
   if (!/^\d{1,3}(,\d{1,2})?$/.test(cleaned)) return null;
   const [inteiro = "0", fracao = ""] = cleaned.split(",");
   const bps = Number(inteiro) * 100 + Number(fracao.padEnd(2, "0"));
-  return bps <= 10_000 ? (bps as BasisPoints) : null;
+  return bps <= BPS_100 ? (bps as BasisPoints) : null;
 }
 
 /** 290 → "2,9" (para preencher um campo). */

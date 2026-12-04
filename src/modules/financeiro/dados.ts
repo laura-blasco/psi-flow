@@ -1,0 +1,70 @@
+import "server-only";
+
+import type { createSupabaseServerClient } from "@/lib/supabase/server";
+
+import { custosPrevistos, type CustosPrevistos } from "./custos";
+import type { AtendimentoDoResumo } from "./entradas";
+import type { LimitesDoMes } from "./mes";
+
+type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+/**
+ * Lê consultórios e custos ativos do espaço (a RLS garante o espaço) e monta os custos
+ * previstos do mês. Mesma regra da tela de cadastro, para os totais baterem.
+ */
+export async function carregarCustosPrevistos(supabase: Supabase): Promise<CustosPrevistos> {
+  const [offices, costs] = await Promise.all([
+    supabase.from("offices").select("id, name, kind, hourly_rate_cents").is("archived_at", null).order("name"),
+    supabase
+      .from("costs")
+      .select("id, office_id, description, amount_cents, recurrence")
+      .is("archived_at", null)
+      .order("description"),
+  ]);
+  if (offices.error) throw new Error("Não foi possível carregar os consultórios.");
+  if (costs.error) throw new Error("Não foi possível carregar os custos.");
+  return custosPrevistos(offices.data, costs.data);
+}
+
+export type SugestoesDoSimulador = {
+  custoPorSessao: { rotulo: string; centavos: number }[];
+  taxas: { rotulo: string; bps: number }[];
+};
+
+/** Valores do cadastro que podem preencher o simulador com um toque. */
+export async function carregarSugestoesDoSimulador(supabase: Supabase): Promise<SugestoesDoSimulador> {
+  const [offices, channels] = await Promise.all([
+    supabase
+      .from("offices")
+      .select("name, hourly_rate_cents")
+      .is("archived_at", null)
+      .not("hourly_rate_cents", "is", null)
+      .order("name"),
+    supabase.from("channels").select("name, fee_bps, fee_fixed_cents").is("archived_at", null).order("name"),
+  ]);
+  const custoPorSessao: SugestoesDoSimulador["custoPorSessao"] = [];
+  for (const o of offices.data ?? []) {
+    if (o.hourly_rate_cents) custoPorSessao.push({ rotulo: `Hora em ${o.name}`, centavos: o.hourly_rate_cents });
+  }
+  for (const c of channels.data ?? []) {
+    if (c.fee_fixed_cents > 0) custoPorSessao.push({ rotulo: `Taxa fixa de ${c.name}`, centavos: c.fee_fixed_cents });
+  }
+  const taxas = (channels.data ?? []).filter((c) => c.fee_bps > 0).map((c) => ({ rotulo: c.name, bps: c.fee_bps }));
+  return { custoPorSessao, taxas };
+}
+
+/**
+ * Atendimentos que tocam o mês: com sessão no mês ou pagos no mês. Só as colunas de
+ * dinheiro e status: nada de paciente, título ou observação chega ao financeiro.
+ */
+export async function carregarEntradasDoMes(supabase: Supabase, limites: LimitesDoMes): Promise<AtendimentoDoResumo[]> {
+  const inicio = limites.inicio.toISOString();
+  const fim = limites.fim.toISOString();
+  const { data, error } = await supabase
+    .from("appointments")
+    .select("status, starts_at, office_id, price_cents, fee_cents, net_cents, paid_at")
+    .or(`and(starts_at.gte.${inicio},starts_at.lt.${fim}),and(paid_at.gte.${inicio},paid_at.lt.${fim})`)
+    .limit(5000);
+  if (error) throw new Error("Não foi possível carregar os atendimentos do mês.");
+  return data;
+}

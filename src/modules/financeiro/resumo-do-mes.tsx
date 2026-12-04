@@ -1,0 +1,252 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
+
+import { cents, formatBRL, type Cents } from "@/lib/format/money";
+import { Card } from "@/ui/card";
+import { cn } from "@/ui/cn";
+import { Disclosure } from "@/ui/disclosure";
+
+import type { CustosPrevistos } from "./custos";
+import type { EntradasDoMes } from "./entradas";
+import { mesParaTexto, rotuloDoMes, somarMeses, type Mes } from "./mes";
+import type { ResumoDoMes } from "./resumo";
+
+const sessoes = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "sessão" : "sessões"}`;
+
+/** Valor com sinal: negativos em laranja de alerta (bordô é a marca, não erro). */
+function Saldo({ valor, className }: { valor: Cents; className?: string }) {
+  const negativo = valor < 0;
+  return (
+    <span className={cn("tabular-nums", negativo ? "text-danger" : "text-positive", className)}>
+      {negativo ? `− ${formatBRL(cents(-valor))}` : formatBRL(valor)}
+    </span>
+  );
+}
+
+export function NavegacaoDoMes({ mes, atual }: { mes: Mes; atual: Mes }) {
+  const anterior = somarMeses(mes, -1);
+  const proximo = somarMeses(mes, 1);
+  const ehAtual = mes.ano === atual.ano && mes.mes === atual.mes;
+  const seta =
+    "flex size-11 items-center justify-center rounded-xl bg-surface text-brand shadow-raised-sm active:shadow-inset";
+  return (
+    <nav aria-label="Escolher mês" className="flex items-center gap-2">
+      <Link href={`/financeiro?mes=${mesParaTexto(anterior)}`} className={seta} aria-label={rotuloDoMes(anterior)}>
+        <ChevronLeft aria-hidden className="size-5" />
+      </Link>
+      <div className="min-w-0 flex-1 text-center">
+        <p aria-current="date" className="font-semibold first-letter:uppercase">
+          {rotuloDoMes(mes)}
+        </p>
+        {!ehAtual && (
+          <Link
+            href="/financeiro"
+            className="inline-flex min-h-11 items-center text-xs font-medium text-brand underline-offset-4 hover:underline"
+          >
+            Voltar para este mês
+          </Link>
+        )}
+      </div>
+      <Link href={`/financeiro?mes=${mesParaTexto(proximo)}`} className={seta} aria-label={rotuloDoMes(proximo)}>
+        <ChevronRight aria-hidden className="size-5" />
+      </Link>
+    </nav>
+  );
+}
+
+export function CartaoResumo({ resumo, temEntradas }: { resumo: ResumoDoMes; temEntradas: boolean }) {
+  return (
+    <Card className="space-y-4">
+      <div className="space-y-1">
+        <h2 className="text-sm font-semibold text-ink-muted">Sobra prevista no mês</h2>
+        <p className="text-4xl font-bold tracking-tight">
+          <Saldo valor={resumo.sobraPrevista} />
+        </p>
+        <p className="text-xs text-ink-muted">Entradas previstas menos custos, antes de impostos.</p>
+      </div>
+      <dl className="grid grid-cols-1 gap-2 text-sm min-[390px]:grid-cols-3">
+        <Linha rotulo="Entradas previstas" valor={temEntradas ? formatBRL(resumo.entradasPrevistas) : "—"} />
+        <Linha rotulo="Custos do mês" valor={formatBRL(resumo.custos)} />
+        <Linha rotulo="Já recebido" valor={temEntradas ? formatBRL(resumo.recebido) : "—"} />
+      </dl>
+    </Card>
+  );
+}
+
+function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2 shadow-inset min-[390px]:block">
+      <dt className="text-xs text-ink-muted">{rotulo}</dt>
+      <dd className="font-semibold tabular-nums">{valor}</dd>
+    </div>
+  );
+}
+
+export function CartaoEntradas({ entradas }: { entradas: EntradasDoMes | null }) {
+  return (
+    <Card className="space-y-4">
+      <section aria-labelledby="titulo-entradas" className="space-y-4">
+        <h2 id="titulo-entradas" className="font-semibold">
+          Entradas
+        </h2>
+        {entradas === null ? (
+          <p className="text-sm text-ink-muted">
+            As entradas aparecem aqui assim que você marcar atendimentos na{" "}
+            <Link href="/agenda" className="font-semibold text-brand underline-offset-4 hover:underline">
+              agenda
+            </Link>
+            .
+          </p>
+        ) : (
+          <>
+            <dl className="space-y-3 text-sm">
+              <Entrada
+                rotulo="Previsto"
+                detalhe={`${sessoes(entradas.previsto.quantidade)} agendadas ou feitas`}
+                valor={entradas.previsto.liquido}
+                bruto={entradas.previsto.bruto}
+              />
+              <Entrada
+                rotulo="Realizado"
+                detalhe={`${sessoes(entradas.realizado.quantidade)} feitas`}
+                valor={entradas.realizado.liquido}
+                bruto={entradas.realizado.bruto}
+              />
+              <Entrada rotulo="Recebido" detalhe="Marcado como pago neste mês" valor={entradas.recebido.liquido} />
+              <Entrada
+                rotulo="A receber"
+                detalhe={`${sessoes(entradas.aReceber.quantidade)} feitas e ainda não pagas`}
+                valor={entradas.aReceber.liquido}
+              />
+            </dl>
+            {(entradas.previsto.taxas > 0 || entradas.faltas > 0 || entradas.cancelados > 0) && (
+              <ul className="space-y-1 text-xs text-ink-muted">
+                {entradas.previsto.taxas > 0 && (
+                  <li>Taxas de canais previstas: {formatBRL(entradas.previsto.taxas)} (já descontadas acima).</li>
+                )}
+                {entradas.faltas > 0 && (
+                  <li>
+                    {entradas.faltas} {entradas.faltas === 1 ? "falta" : "faltas"} no mês. Faltas só entram se forem
+                    pagas.
+                  </li>
+                )}
+                {entradas.cancelados > 0 && (
+                  <li>
+                    {entradas.cancelados} {entradas.cancelados === 1 ? "cancelamento" : "cancelamentos"}.
+                  </li>
+                )}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
+    </Card>
+  );
+}
+
+function Entrada({ rotulo, detalhe, valor, bruto }: { rotulo: string; detalhe: string; valor: Cents; bruto?: Cents }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <dt>
+        <span className="block font-medium">{rotulo}</span>
+        <span className="block text-xs text-ink-muted">{detalhe}</span>
+      </dt>
+      <dd className="text-right">
+        <span className="block font-semibold tabular-nums">{formatBRL(valor)}</span>
+        {bruto !== undefined && bruto !== valor && (
+          <span className="block text-xs text-ink-muted tabular-nums">bruto {formatBRL(bruto)}</span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+export function PorConsultorio({
+  resumo,
+  custos,
+  temEntradas,
+}: {
+  resumo: ResumoDoMes;
+  custos: CustosPrevistos;
+  temEntradas: boolean;
+}) {
+  const itensDe = (id: string | null) => custos.porConsultorio.find((o) => o.consultorioId === id)?.itens ?? [];
+  return (
+    <section aria-labelledby="titulo-por-consultorio" className="space-y-3">
+      <div className="flex items-end justify-between gap-3">
+        <h2 id="titulo-por-consultorio" className="text-sm font-semibold text-ink-muted">
+          Por consultório
+        </h2>
+        <Link
+          href="/ajustes/consultorios"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline"
+        >
+          Editar custos
+        </Link>
+      </div>
+      {resumo.porConsultorio.length === 0 && (
+        <Card>
+          <p className="text-sm text-ink-muted">Nenhum consultório ativo.</p>
+        </Card>
+      )}
+      <ul className="space-y-3">
+        {resumo.porConsultorio.map((o) => {
+          const itens = itensDe(o.consultorioId);
+          return (
+            <li key={o.consultorioId ?? "sem"}>
+              <Disclosure
+                summary={
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{o.nome}</span>
+                      <span className="block text-xs text-ink-muted">
+                        Custos {formatBRL(o.custos)}
+                        {temEntradas && <> · entradas {formatBRL(o.entradasPrevistas)}</>}
+                      </span>
+                    </span>
+                    {temEntradas ? (
+                      <Saldo valor={o.resultado} className="shrink-0 font-semibold" />
+                    ) : (
+                      <span className="shrink-0 font-semibold tabular-nums">{formatBRL(o.custos)}</span>
+                    )}
+                  </span>
+                }
+              >
+                <ListaDeCustos itens={itens} vazio="Sem custos cadastrados para este consultório." />
+              </Disclosure>
+            </li>
+          );
+        })}
+        <li>
+          <Disclosure
+            summary={
+              <span className="flex items-center justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Custos gerais</span>
+                  <span className="block text-xs text-ink-muted">CRP, contador, software, supervisão</span>
+                </span>
+                <span className="shrink-0 font-semibold tabular-nums">{formatBRL(custos.gerais.total)}</span>
+              </span>
+            }
+          >
+            <ListaDeCustos itens={custos.gerais.itens} vazio="Nenhum custo geral cadastrado." />
+          </Disclosure>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+function ListaDeCustos({ itens, vazio }: { itens: CustosPrevistos["gerais"]["itens"]; vazio: string }) {
+  if (itens.length === 0) return <p className="text-sm text-ink-muted">{vazio}</p>;
+  return (
+    <dl className="space-y-1.5 text-sm">
+      {itens.map((i) => (
+        <div key={i.id} className="flex items-center justify-between gap-3">
+          <dt className="min-w-0 truncate">{i.descricao}</dt>
+          <dd className="shrink-0 tabular-nums">{formatBRL(i.valorMensal)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

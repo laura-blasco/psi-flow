@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { CAMPOS_INICIAIS, lerCampos, parseHoras, type CamposSimulador } from "./campos";
+import { cents } from "@/lib/format/money";
+
+import { CAMPOS_INICIAIS, camposComCustos, lerCampos, parseHoras, type CamposSimulador } from "./campos";
 
 const ler = (patch: Partial<CamposSimulador>) => lerCampos({ ...CAMPOS_INICIAIS, ...patch });
 
@@ -67,5 +69,29 @@ describe("leitura dos campos da tela", () => {
     const r = ler(patch);
     expect(r.ok).toBe(false);
     expect(r.ok === false && r.erros[campo]).toBeTruthy();
+  });
+});
+
+describe("custos vindos do cadastro", () => {
+  it("sem cadastro, mantém o exemplo", () => {
+    expect(camposComCustos([])).toBe(CAMPOS_INICIAIS);
+  });
+
+  it("troca o exemplo pelos custos reais e preserva a origem até a entrada", () => {
+    const campos = camposComCustos([
+      { rotulo: "Sala Centro", valorMensal: cents(150000), origem: { tipo: "consultorio", consultorioId: "c1" } },
+      { rotulo: "Custos gerais", valorMensal: cents(30050), origem: { tipo: "gerais" } },
+    ]);
+    expect(campos.custos.map((c) => [c.rotulo, c.valor])).toEqual([
+      ["Sala Centro", "1.500,00"],
+      ["Custos gerais", "300,50"],
+    ]);
+    const r = lerCampos(campos);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.entrada.custosFixos).toEqual([
+      { rotulo: "Sala Centro", valorMensal: 150000, origem: { tipo: "consultorio", consultorioId: "c1" } },
+      { rotulo: "Custos gerais", valorMensal: 30050, origem: { tipo: "gerais" } },
+    ]);
   });
 });

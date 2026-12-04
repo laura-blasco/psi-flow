@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { cents, type Cents } from "@/lib/format/money";
+import { cents } from "@/lib/format/money";
 
 import {
   calcularCapacidade,
-  custosDeConsultorios,
   entradaSimuladorSchema,
   precoParaAlvo,
   rendaMensal,
@@ -173,16 +172,6 @@ describe("casos de borda", () => {
   it("soma custos", () => {
     expect(somarCustos([])).toBe(0);
     expect(somarCustos(base.custosFixos)).toBe(160000);
-  });
-});
-
-describe("custos vindos dos consultórios", () => {
-  it("vira custo fixo com origem rastreável", () => {
-    const custos = custosDeConsultorios([{ id: "c1", nome: "Sala Centro", custoMensal: cents(90000) as Cents }]);
-    expect(custos).toEqual([
-      { rotulo: "Sala Centro", valorMensal: 90000, origem: { tipo: "consultorio", consultorioId: "c1" } },
-    ]);
-    expect(ok({ ...base, custosFixos: [...base.custosFixos, ...custos] }).custosFixosMes).toBe(250000);
   });
 });
 
