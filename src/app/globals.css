@@ -28,6 +28,29 @@
   --shadow-raised: 6px 6px 12px rgb(120 96 102 / 0.18), -6px -6px 12px rgb(255 255 255 / 0.75);
   --shadow-raised-sm: 3px 3px 6px rgb(120 96 102 / 0.16), -3px -3px 6px rgb(255 255 255 / 0.8);
   --shadow-inset: inset 3px 3px 6px rgb(120 96 102 / 0.16), inset -3px -3px 6px rgb(255 255 255 / 0.75);
+
+  --animate-flutuar: flutuar 5s ease-in-out infinite;
+
+  @keyframes flutuar {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+}
+
+/*
+ * Tema acolhedor das telas públicas (entrar, criar conta): pêssego e rosado
+ * em volta, bordô continua sendo a marca. Só troca as superfícies, então o
+ * texto mantém o contraste AA (ink-muted sobre #f8ede8 ≈ 6,4:1).
+ */
+.tema-acolhedor {
+  --color-surface: #f8ede8;
+  --color-surface-raised: #fcf6f3;
+  background: linear-gradient(140deg, #fae8df 0%, #f6ddd6 55%, #f2d8de 100%);
 }
 
 @layer base {

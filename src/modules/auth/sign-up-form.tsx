@@ -6,6 +6,7 @@ import { useActionState } from "react";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { Field } from "@/ui/field";
+import { PasswordField } from "@/ui/password-field";
 
 import { signUp } from "./actions";
 import { PASSWORD_MIN_LENGTH, type FormState } from "./schemas";
@@ -40,10 +41,9 @@ export function SignUpForm() {
           defaultValue={state.values?.email}
           error={state.fieldErrors?.email}
         />
-        <Field
+        <PasswordField
           label="Senha"
           name="password"
-          type="password"
           autoComplete="new-password"
           required
           minLength={PASSWORD_MIN_LENGTH}
