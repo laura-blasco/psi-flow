@@ -56,7 +56,10 @@ export function ForgotPasswordForm() {
         </Button>
         <p className="text-center text-sm text-ink-muted">
           Lembrou?{" "}
-          <Link href="/entrar" className="font-semibold text-brand underline-offset-4 hover:underline">
+          <Link
+            href="/entrar"
+            className="-my-3 inline-block py-3 font-semibold text-brand underline-offset-4 hover:underline"
+          >
             Voltar para o login
           </Link>
         </p>

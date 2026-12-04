@@ -20,8 +20,11 @@ import {
 } from "@/modules/agenda/time";
 import { cn } from "@/ui/cn";
 import { PageHeader } from "@/ui/page-header";
+import { ToastFromQuery } from "@/ui/toast";
 
 export const metadata: Metadata = { title: "Agenda" };
+
+const AVISOS = { marcada: "Consulta marcada.", apagada: "Consulta apagada." };
 
 const navButton =
   "flex size-11 items-center justify-center rounded-xl bg-surface text-ink shadow-raised-sm active:shadow-inset";
@@ -78,11 +81,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
         </div>
       </PageHeader>
 
-      {params.marcada === "1" && (
-        <p role="status" className="rounded-xl bg-brand-soft px-4 py-3 text-sm text-brand-strong">
-          Consulta marcada.
-        </p>
-      )}
+      <ToastFromQuery messages={AVISOS} />
 
       <nav aria-label="Dias da semana" className="grid grid-cols-7 gap-1.5 sm:gap-3">
         {days.map((d) => {
@@ -128,8 +127,9 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
       </section>
 
       <p className="text-sm text-ink-muted">
-        Semana: {summary.count} {summary.count === 1 ? "consulta" : "consultas"} · {formatBRL(cents(summary.net))}{" "}
-        líquido previsto · {formatBRL(cents(summary.received))} recebido
+        Semana: {summary.count} {summary.count === 1 ? "consulta" : "consultas"} ·{" "}
+        <span className="whitespace-nowrap">{formatBRL(cents(summary.net))} líquido previsto</span> ·{" "}
+        <span className="whitespace-nowrap">{formatBRL(cents(summary.received))} recebido</span>
       </p>
 
       {/* Botão de ação rápida no celular, acima da barra inferior. */}

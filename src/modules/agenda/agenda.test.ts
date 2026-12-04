@@ -141,19 +141,21 @@ describe("formulário de consulta", () => {
 });
 
 describe("resumo da semana", () => {
-  it("ignora canceladas e soma o recebido", () => {
+  it("falta e cancelada só contam se pagas (igual ao Financeiro)", () => {
     expect(
       weekSummary([
         { status: "done", price_cents: 200, net_cents: 180, paid_at: "2026-12-04T10:00:00Z" },
         { status: "no_show", price_cents: 200, net_cents: 180, paid_at: null },
         { status: "cancelled", price_cents: 200, net_cents: 180, paid_at: null },
+        { status: "no_show", price_cents: 100, net_cents: 90, paid_at: "2026-12-04T10:00:00Z" },
+        { status: "scheduled", price_cents: 100, net_cents: 50, paid_at: null },
       ]),
-    ).toEqual({ count: 2, net: 360, received: 180 });
+    ).toEqual({ count: 3, net: 320, received: 270 });
   });
 });
 
 describe("painel", () => {
-  it("separa atrasado de próximos 30 dias", () => {
+  it("separa atrasado de próximos 30 dias, sem contar faltas", () => {
     const r = toReceive(
       [
         { status: "done", net_cents: 100, paid_at: null, expected_payment_on: "2026-12-01" },
@@ -167,7 +169,7 @@ describe("painel", () => {
       "2026-12-04",
       "2027-01-03",
     );
-    expect(r).toEqual({ overdue: 150, overdueCount: 2, upcoming: 100 });
+    expect(r).toEqual({ overdue: 100, overdueCount: 1, upcoming: 100 });
   });
   it("primeiros passos", () => {
     expect(firstStepsDone({ offices: 1, patients: 2, appointments: 0 })).toEqual({

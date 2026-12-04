@@ -55,7 +55,7 @@ export default async function PainelPage() {
       .from("appointments")
       .select("status, net_cents, paid_at, expected_payment_on")
       .is("paid_at", null)
-      .neq("status", "cancelled")
+      .in("status", ["scheduled", "done"])
       .lte("expected_payment_on", in30),
     supabase.from("offices").select("id", { count: "exact", head: true }).is("archived_at", null),
     supabase.from("patients").select("id", { count: "exact", head: true }).is("archived_at", null),

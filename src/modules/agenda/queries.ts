@@ -35,6 +35,10 @@ export async function loadFormOptions({ supabase }: Ctx): Promise<FormOptions & 
     }
   }
   const first = recent.data?.[0];
+  const activeOffices = offices.data ?? [];
+  const inPerson = activeOffices.filter((o) => o.kind !== "virtual");
+  const lastInPerson = (recent.data ?? []).find((r) => inPerson.some((o) => o.id === r.office_id))?.office_id;
+  const defaultInPersonOfficeId = lastInPerson ?? (inPerson.length === 1 ? inPerson[0]!.id : null);
 
   return {
     patients: (patients.data ?? []).map((p) => ({ id: p.id, name: p.full_name })),
@@ -44,7 +48,8 @@ export async function loadFormOptions({ supabase }: Ctx): Promise<FormOptions & 
       priceCents: s.price_cents,
       durationMinutes: s.duration_minutes,
     })),
-    offices: (offices.data ?? []).map((o) => ({ id: o.id, name: o.name, virtual: o.kind === "virtual" })),
+    defaultInPersonOfficeId,
+    offices: activeOffices.map((o) => ({ id: o.id, name: o.name, virtual: o.kind === "virtual" })),
     channels: (channels.data ?? []).map((c) => ({
       id: c.id,
       name: c.name,
