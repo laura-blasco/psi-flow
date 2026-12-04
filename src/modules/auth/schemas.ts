@@ -32,17 +32,4 @@ export function safeRedirectPath(value: unknown, fallback = "/painel"): string {
   return value;
 }
 
-export type FormState = {
-  error?: string;
-  fieldErrors?: Partial<Record<string, string>>;
-  values?: Record<string, string>;
-};
-
-export function toFieldErrors(error: z.ZodError): Partial<Record<string, string>> {
-  const out: Partial<Record<string, string>> = {};
-  for (const issue of error.issues) {
-    const key = String(issue.path[0] ?? "form");
-    out[key] ??= issue.message;
-  }
-  return out;
-}
+export { toFieldErrors, type FormState } from "@/lib/forms/form-state";

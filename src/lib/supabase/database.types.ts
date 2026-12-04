@@ -37,6 +37,300 @@ export type Database = {
         };
         Relationships: [];
       };
+      channels: {
+        Row: {
+          archived_at: string | null;
+          created_at: string;
+          fee_bps: number;
+          fee_fixed_cents: number;
+          id: string;
+          kind: Database["public"]["Enums"]["channel_kind"];
+          name: string;
+          payout_days: number;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          archived_at?: string | null;
+          created_at?: string;
+          fee_bps?: number;
+          fee_fixed_cents?: number;
+          id?: string;
+          kind?: Database["public"]["Enums"]["channel_kind"];
+          name: string;
+          payout_days?: number;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          archived_at?: string | null;
+          created_at?: string;
+          fee_bps?: number;
+          fee_fixed_cents?: number;
+          id?: string;
+          kind?: Database["public"]["Enums"]["channel_kind"];
+          name?: string;
+          payout_days?: number;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "channels_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      costs: {
+        Row: {
+          amount_cents: number;
+          archived_at: string | null;
+          created_at: string;
+          description: string;
+          due_day: number | null;
+          id: string;
+          kind: Database["public"]["Enums"]["cost_kind"];
+          office_id: string | null;
+          recurrence: Database["public"]["Enums"]["cost_recurrence"];
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_cents: number;
+          archived_at?: string | null;
+          created_at?: string;
+          description: string;
+          due_day?: number | null;
+          id?: string;
+          kind?: Database["public"]["Enums"]["cost_kind"];
+          office_id?: string | null;
+          recurrence?: Database["public"]["Enums"]["cost_recurrence"];
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          amount_cents?: number;
+          archived_at?: string | null;
+          created_at?: string;
+          description?: string;
+          due_day?: number | null;
+          id?: string;
+          kind?: Database["public"]["Enums"]["cost_kind"];
+          office_id?: string | null;
+          recurrence?: Database["public"]["Enums"]["cost_recurrence"];
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "costs_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "costs_workspace_id_office_id_fkey";
+            columns: ["workspace_id", "office_id"];
+            isOneToOne: false;
+            referencedRelation: "offices";
+            referencedColumns: ["workspace_id", "id"];
+          },
+        ];
+      };
+      offices: {
+        Row: {
+          address: string | null;
+          archived_at: string | null;
+          created_at: string;
+          hourly_rate_cents: number | null;
+          id: string;
+          kind: Database["public"]["Enums"]["office_kind"];
+          name: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          address?: string | null;
+          archived_at?: string | null;
+          created_at?: string;
+          hourly_rate_cents?: number | null;
+          id?: string;
+          kind?: Database["public"]["Enums"]["office_kind"];
+          name: string;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          address?: string | null;
+          archived_at?: string | null;
+          created_at?: string;
+          hourly_rate_cents?: number | null;
+          id?: string;
+          kind?: Database["public"]["Enums"]["office_kind"];
+          name?: string;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "offices_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      patient_links: {
+        Row: {
+          created_at: string;
+          id: string;
+          kind: Database["public"]["Enums"]["patient_link_kind"];
+          label: string;
+          patient_id: string;
+          updated_at: string;
+          url: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          kind?: Database["public"]["Enums"]["patient_link_kind"];
+          label: string;
+          patient_id: string;
+          updated_at?: string;
+          url: string;
+          workspace_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          kind?: Database["public"]["Enums"]["patient_link_kind"];
+          label?: string;
+          patient_id?: string;
+          updated_at?: string;
+          url?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "patient_links_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "patient_links_workspace_id_patient_id_fkey";
+            columns: ["workspace_id", "patient_id"];
+            isOneToOne: false;
+            referencedRelation: "patients";
+            referencedColumns: ["workspace_id", "id"];
+          },
+        ];
+      };
+      patient_notes: {
+        Row: {
+          body: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          patient_id: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          patient_id: string;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          patient_id?: string;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "patient_notes_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "patient_notes_workspace_id_patient_id_fkey";
+            columns: ["workspace_id", "patient_id"];
+            isOneToOne: false;
+            referencedRelation: "patients";
+            referencedColumns: ["workspace_id", "id"];
+          },
+        ];
+      };
+      patients: {
+        Row: {
+          address: string | null;
+          archived_at: string | null;
+          created_at: string;
+          email: string | null;
+          full_name: string;
+          id: string;
+          phone: string | null;
+          summary: string | null;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          address?: string | null;
+          archived_at?: string | null;
+          created_at?: string;
+          email?: string | null;
+          full_name: string;
+          id?: string;
+          phone?: string | null;
+          summary?: string | null;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          address?: string | null;
+          archived_at?: string | null;
+          created_at?: string;
+          email?: string | null;
+          full_name?: string;
+          id?: string;
+          phone?: string | null;
+          summary?: string | null;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "patients_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -58,6 +352,48 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      services: {
+        Row: {
+          archived_at: string | null;
+          created_at: string;
+          duration_minutes: number;
+          id: string;
+          name: string;
+          price_cents: number;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          archived_at?: string | null;
+          created_at?: string;
+          duration_minutes?: number;
+          id?: string;
+          name: string;
+          price_cents: number;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          archived_at?: string | null;
+          created_at?: string;
+          duration_minutes?: number;
+          id?: string;
+          name?: string;
+          price_cents?: number;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "services_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       workspace_members: {
         Row: {
@@ -128,6 +464,11 @@ export type Database = {
       [_ in never]: never;
     };
     Enums: {
+      channel_kind: "private" | "platform" | "insurance";
+      cost_kind: "fixed" | "variable";
+      cost_recurrence: "monthly" | "yearly";
+      office_kind: "own" | "hourly" | "virtual";
+      patient_link_kind: "document" | "useful";
       workspace_role: "owner" | "member";
     };
     CompositeTypes: {
@@ -236,6 +577,11 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      channel_kind: ["private", "platform", "insurance"],
+      cost_kind: ["fixed", "variable"],
+      cost_recurrence: ["monthly", "yearly"],
+      office_kind: ["own", "hourly", "virtual"],
+      patient_link_kind: ["document", "useful"],
       workspace_role: ["owner", "member"],
     },
   },

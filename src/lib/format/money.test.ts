@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cents, formatBRL, parseBRL, percentOf } from "./money";
+import { cents, centsToInput, formatBRL, parseBRL, percentOf } from "./money";
 
 describe("dinheiro em centavos", () => {
   it("formata em reais", () => {
@@ -32,5 +32,20 @@ describe("dinheiro em centavos", () => {
   it("aplica percentual arredondando para o centavo", () => {
     expect(percentOf(cents(16430_00), 2.9)).toBe(47647);
     expect(percentOf(cents(100), 33.333)).toBe(33);
+  });
+});
+
+describe("centavos para campo de formulário", () => {
+  it.each([
+    [15000, "150,00"],
+    [150099, "1.500,99"],
+    [5, "0,05"],
+    [-2000, "-20,00"],
+  ])("%i vira %s", (valor, esperado) => {
+    expect(centsToInput(valor)).toBe(esperado);
+  });
+
+  it("vazio quando não há valor", () => {
+    expect(centsToInput(null)).toBe("");
   });
 });
