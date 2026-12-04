@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { cents, formatBRL } from "@/lib/format/money";
 import { cn } from "@/ui/cn";
+import { EmptyState } from "@/ui/empty-state";
 
 import { STATUS_LABEL, type AppointmentModality, type AppointmentStatus } from "./status";
 import { StatusButtons } from "./status-buttons";
@@ -53,11 +54,7 @@ export function DayList({
   ].sort((a, b) => a.at.localeCompare(b.at));
 
   if (!items.length) {
-    return (
-      <p className="rounded-card bg-surface px-5 py-8 text-center text-sm text-ink-muted shadow-inset">
-        Nenhuma consulta neste dia.
-      </p>
-    );
+    return <EmptyState>Nenhuma consulta neste dia. Toque em + para marcar.</EmptyState>;
   }
 
   const time = (iso: string | Date) => instantToZoned(iso, timeZone).time;
