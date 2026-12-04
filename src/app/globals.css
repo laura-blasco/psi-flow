@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/*
+ * Sistema visual do Sincro: neumorfismo suave em tons quentes com bordô.
+ * Regras: contraste de texto AA (>= 4.5:1), alvos de toque >= 44px,
+ * bordô = marca/ação (nunca "erro"); positivo = oliva; erro = laranja-queimado.
+ */
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  --color-surface: #ece8e6;
+  --color-surface-raised: #f2efed;
+  --color-ink: #2f2a2c;
+  --color-ink-muted: #5c5457;
+  --color-line: #d6cfcc;
+
+  --color-brand: #7a1f3d;
+  --color-brand-strong: #5e1830;
+  --color-brand-soft: #f3e3e8;
+  --color-on-brand: #ffffff;
+
+  --color-positive: #3f7a5a;
+  --color-danger: #b23a0a;
+  --color-danger-soft: #fbe6dc;
+
+  --radius-card: 1.25rem;
+
+  --shadow-raised: 6px 6px 12px rgb(120 96 102 / 0.18), -6px -6px 12px rgb(255 255 255 / 0.75);
+  --shadow-raised-sm: 3px 3px 6px rgb(120 96 102 / 0.16), -3px -3px 6px rgb(255 255 255 / 0.8);
+  --shadow-inset: inset 3px 3px 6px rgb(120 96 102 / 0.16), inset -3px -3px 6px rgb(255 255 255 / 0.75);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-surface font-sans text-ink antialiased;
+    overscroll-behavior-y: none;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
