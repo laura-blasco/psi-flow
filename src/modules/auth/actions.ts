@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 
-import { publicEnv } from "@/lib/env";
+import { siteUrl } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { safeRedirectPath, signInSchema, signUpSchema, toFieldErrors, type FormState } from "./schemas";
@@ -42,7 +42,7 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     password: parsed.data.password,
     options: {
       data: { full_name: parsed.data.fullName },
-      emailRedirectTo: `${publicEnv().NEXT_PUBLIC_SITE_URL}/auth/confirmar`,
+      emailRedirectTo: `${siteUrl()}/auth/confirmar`,
     },
   });
 

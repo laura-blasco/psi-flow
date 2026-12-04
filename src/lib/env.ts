@@ -9,7 +9,7 @@ import { z } from "zod";
 const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20),
-  NEXT_PUBLIC_SITE_URL: z.url().default("http://localhost:3000"),
+  NEXT_PUBLIC_SITE_URL: z.url().optional(),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
@@ -33,4 +33,19 @@ export function publicEnv(): PublicEnv {
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   });
   return cached;
+}
+
+/**
+ * Endereço público do app, usado em links de e-mail.
+ * Ordem: NEXT_PUBLIC_SITE_URL explícito → domínio de produção da Vercel →
+ * URL da prévia da Vercel → localhost. Só para uso no servidor.
+ */
+export function siteUrl(source: Record<string, string | undefined> = process.env): string {
+  if (source.NEXT_PUBLIC_SITE_URL) return source.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  if (source.VERCEL_ENV === "production" && source.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${source.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
+  if (source.VERCEL_BRANCH_URL) return `https://${source.VERCEL_BRANCH_URL}`;
+  if (source.VERCEL_URL) return `https://${source.VERCEL_URL}`;
+  return "http://localhost:3000";
 }
