@@ -1,7 +1,7 @@
 "use client";
 
-import { CalendarRange, Plus, Receipt, Target, Trash2, Wallet } from "lucide-react";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { CalendarRange, Plus, Receipt, RotateCcw, Target, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { cents, formatBRL, type Cents } from "@/lib/format/money";
 import { Button } from "@/ui/button";
@@ -9,8 +9,13 @@ import { Card } from "@/ui/card";
 import { cn } from "@/ui/cn";
 import { Field } from "@/ui/field";
 
+import { avisosDoSimulador } from "./avisos";
 import { CAMPOS_INICIAIS, lerCampos, type CamposSimulador, type ErrosCampos } from "./campos";
-import { simular, somarCustos, type ResultadoSimulador } from "./simulador";
+import { simular, somarCustos, type EntradaSimulador, type ResultadoSimulador } from "./simulador";
+
+/** Mesmo limite do schema do módulo. */
+const MAX_CUSTOS = 50;
+const ID_ADICIONAR = "simulador-adicionar-custo";
 
 const sessoes = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "sessão" : "sessões"}`;
 
@@ -18,6 +23,14 @@ export function SimuladorForm() {
   const [campos, setCampos] = useState<CamposSimulador>(CAMPOS_INICIAIS);
   const novoId = useId();
   const [contador, setContador] = useState(0);
+  // Para onde levar o foco do teclado depois de adicionar ou remover um custo.
+  const focoPendente = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!focoPendente.current) return;
+    document.getElementById(focoPendente.current)?.focus();
+    focoPendente.current = null;
+  });
 
   const set =
     <K extends keyof CamposSimulador>(campo: K) =>
@@ -36,13 +49,24 @@ export function SimuladorForm() {
   }
 
   function adicionarCusto() {
+    const id = `${novoId}-${contador}`;
     setContador((n) => n + 1);
-    setCampos((c) => ({ ...c, custos: [...c.custos, { id: `${novoId}-${contador}`, rotulo: "", valor: "" }] }));
+    setCampos((c) => ({ ...c, custos: [...c.custos, { id, rotulo: "", valor: "" }] }));
+    focoPendente.current = `campo-custo-rotulo-${id}`;
   }
 
   function removerCusto(id: string) {
+    const i = campos.custos.findIndex((item) => item.id === id);
+    const vizinho = campos.custos[i + 1] ?? campos.custos[i - 1];
     setCampos((c) => ({ ...c, custos: c.custos.filter((item) => item.id !== id) }));
+    focoPendente.current = vizinho ? `campo-custo-rotulo-${vizinho.id}` : ID_ADICIONAR;
   }
+
+  function restaurarExemplo() {
+    setCampos(CAMPOS_INICIAIS);
+  }
+
+  const limiteCustos = campos.custos.length >= MAX_CUSTOS;
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -62,7 +86,9 @@ export function SimuladorForm() {
           className="flex min-h-11 items-center justify-between rounded-xl bg-brand px-4 py-2 text-on-brand shadow-raised-sm"
         >
           <span className="text-xs font-semibold">Preço mínimo · ver detalhes</span>
-          <span className="text-lg font-bold tabular-nums">{resultado ? formatBRL(resultado.precoMinimo) : "—"}</span>
+          <span className="text-lg font-bold tabular-nums">
+            {resultado ? formatBRL(resultado.precoMinimo) : leitura.ok ? "—" : "Confira os campos"}
+          </span>
         </a>
       </div>
 
@@ -114,7 +140,13 @@ export function SimuladorForm() {
               ))}
             </ul>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <Button variant="soft" onClick={adicionarCusto}>
+              <Button
+                id={ID_ADICIONAR}
+                variant="soft"
+                onClick={adicionarCusto}
+                disabled={limiteCustos}
+                aria-describedby={limiteCustos ? "simulador-limite-custos" : undefined}
+              >
                 <Plus aria-hidden className="size-4" />
                 Adicionar custo
               </Button>
@@ -122,6 +154,11 @@ export function SimuladorForm() {
                 Total: <strong className="tabular-nums">{totalCustos !== null ? formatBRL(totalCustos) : "—"}</strong>
               </p>
             </div>
+            {limiteCustos && (
+              <p id="simulador-limite-custos" className="text-xs text-ink-muted">
+                Limite de {MAX_CUSTOS} custos. Agrupe os menores numa linha só.
+              </p>
+            )}
             {erros.custos && <Erro>{erros.custos}</Erro>}
           </Secao>
 
@@ -243,8 +280,15 @@ export function SimuladorForm() {
             resultado={resultado}
             agendaVazia={simulacao?.ok === false}
             temErros={!leitura.ok}
+            entrada={leitura.ok ? leitura.entrada : null}
             meta={leitura.ok ? leitura.entrada.metaRendaMensal : null}
           />
+          <div className="mt-4 flex justify-center">
+            <Button variant="ghost" onClick={restaurarExemplo}>
+              <RotateCcw aria-hidden className="size-4" />
+              Voltar ao exemplo
+            </Button>
+          </div>
         </div>
       </div>
     </div>
@@ -286,18 +330,40 @@ function Resultado({
   agendaVazia,
   temErros,
   meta,
+  entrada,
 }: {
   resultado: ResultadoSimulador | null;
   agendaVazia: boolean;
   temErros: boolean;
   meta: Cents | null;
+  entrada: EntradaSimulador | null;
 }) {
+  const avisos = resultado && entrada ? avisosDoSimulador(entrada, resultado) : [];
+  // Só um resumo curto é anunciado a leitores de tela, não o cartão inteiro a cada tecla.
+  const anuncio = resultado
+    ? `Preço mínimo por sessão: ${formatBRL(resultado.precoMinimo)}.`
+    : temErros
+      ? "Há campos para corrigir."
+      : "";
   return (
-    <Card id="resultado" aria-live="polite" className="scroll-mt-32 space-y-6">
+    <Card id="resultado" className="scroll-mt-32 space-y-6">
       <h2 className="sr-only">Resultado</h2>
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {anuncio}
+      </p>
       {temErros && <Erro>Corrija os campos destacados para ver o resultado.</Erro>}
       {agendaVazia && (
         <Erro>Com essa agenda e ocupação não sobra nenhuma sessão no mês. Aumente horas ou ocupação.</Erro>
+      )}
+      {avisos.length > 0 && (
+        <ul aria-label="Confira" className="space-y-2">
+          {avisos.map((a) => (
+            <li key={a} className="flex gap-2 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <span>{a}</span>
+            </li>
+          ))}
+        </ul>
       )}
       {resultado && meta !== null && <Conteudo r={resultado} meta={meta} />}
     </Card>
@@ -325,12 +391,14 @@ function Conteudo({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
         </p>
       </div>
 
-      <div className="rounded-xl bg-surface p-4 shadow-inset">
-        <p className="text-sm">
-          Abaixo de <strong className="tabular-nums">{formatBRL(r.precoEquilibrio)}</strong> você paga para trabalhar: é
-          o valor que só cobre os custos.
-        </p>
-      </div>
+      {r.precoEquilibrio > 0 && (
+        <div className="rounded-xl bg-surface p-4 shadow-inset">
+          <p className="text-sm">
+            Abaixo de <strong className="tabular-nums">{formatBRL(r.precoEquilibrio)}</strong> você paga para trabalhar:
+            é o valor que só cobre os custos.
+          </p>
+        </div>
+      )}
 
       {c.preco > 0 && (
         <section aria-labelledby="res-composicao" className="space-y-3">
@@ -358,7 +426,7 @@ function Conteudo({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
 
       <section aria-labelledby="res-agenda" className="space-y-2">
         <h3 id="res-agenda" className="text-sm font-semibold text-ink-muted">
-          Sua agenda
+          Capacidade da agenda
         </h3>
         <dl className="grid grid-cols-3 gap-2 text-center">
           <Numero rotulo="por dia" valor={r.capacidade.sessoesPorDia} />
