@@ -31,4 +31,7 @@ language sql stable as $$
 $$;
 grant execute on function auth.uid() to anon, authenticated, service_role;
 
-create extension if not exists pgtap;
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+grant usage on schema extensions to anon, authenticated, service_role;
+grant execute on all functions in schema extensions to anon, authenticated, service_role;
