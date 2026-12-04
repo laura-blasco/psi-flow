@@ -45,6 +45,14 @@ export function SignInForm({ voltar, notice }: { voltar?: string; notice?: strin
           required
           error={state.fieldErrors?.password}
         />
+        <div className="-mt-3 flex justify-end">
+          <Link
+            href="/esqueci-a-senha"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline-offset-4 hover:underline"
+          >
+            Esqueceu a senha?
+          </Link>
+        </div>
         <Button type="submit" className="min-h-12 w-full text-base" disabled={pending}>
           {pending ? "Entrando…" : "Entrar"}
         </Button>
