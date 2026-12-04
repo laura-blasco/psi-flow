@@ -43,6 +43,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - uses: supabase/setup-cli@v1
         with:
           version: 3.5.0
@@ -53,6 +58,6 @@ jobs:
       - name: Tipos gerados estão atualizados
         run: |
           supabase gen types typescript --local --schema public > /tmp/database.types.ts
-          npx --yes prettier@3 --write /tmp/database.types.ts > /dev/null
-          npx --yes prettier@3 --write src/lib/supabase/database.types.ts > /dev/null
-          diff -u src/lib/supabase/database.types.ts /tmp/database.types.ts || (echo "::error::Rode npm run db:types e versione o resultado." && exit 1)
+          cp /tmp/database.types.ts src/lib/supabase/generated.check.ts
+          npx prettier --write src/lib/supabase/generated.check.ts > /dev/null
+          diff -u src/lib/supabase/database.types.ts src/lib/supabase/generated.check.ts || (echo "::error::Rode npm run db:types e versione o resultado." && exit 1)
