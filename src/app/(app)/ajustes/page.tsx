@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { requireWorkspace } from "@/lib/auth/current-workspace";
+import { calendarEnv } from "@/lib/env-server";
 import { formatBRL } from "@/lib/format/money";
 import { totalMonthlyCents } from "@/modules/consultorios/costs";
 import { Card } from "@/ui/card";
@@ -49,7 +50,13 @@ export default async function AjustesPage() {
       href: "/ajustes/agenda-google",
       icon: CalendarSync,
       title: "Google Agenda",
-      detail: !calendar.data ? "Não conectado" : calendar.data.status === "active" ? "Conectado" : "Precisa reconectar",
+      detail: !calendarEnv().ok
+        ? "Em breve"
+        : !calendar.data
+          ? "Não conectado"
+          : calendar.data.status === "active"
+            ? "Conectado"
+            : "Precisa reconectar",
     },
   ];
 

@@ -26,9 +26,12 @@ Abra <https://console.cloud.google.com/auth/overview> e clique em **Começar**:
    https://www.googleapis.com/auth/calendar.freebusy
    ```
 
-5. Menu **Público** → **Publicar app** → confirmar. (No modo "Teste" o Google desconecta todo mundo a cada 7 dias.)
-   Enquanto o Google não verifica o app, quem conecta vê o aviso "o Google não verificou este app": basta clicar em
-   **Avançado → Acessar Sincro**. Vale para até 100 contas; a verificação fica para quando abrirmos para mais gente.
+5. Menu **Público** → em **Usuários de teste**, clique em **Adicionar usuários** e coloque o seu Gmail (e o da
+   psicóloga que vai testar). **Não clique em "Publicar app"** nem peça verificação: o app fica em modo **Teste**,
+   que basta para até 100 contas convidadas e não passa por análise do Google.
+
+   No modo Teste, o Google pede para reconectar a cada 7 dias (o Sincro avisa em Ajustes → Google Agenda com um botão
+   "Reconectar"). Publicar e verificar o app fica para quando o Sincro abrir para mais gente.
 
 ## 3. Criar as credenciais
 
