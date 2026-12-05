@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(9);
+select plan(10);
 
 select has_index('public', 'appointments', 'appointments_service_idx', array['workspace_id', 'service_id']);
 select has_index('public', 'appointments', 'appointments_office_idx', array['workspace_id', 'office_id']);
@@ -15,6 +15,8 @@ select has_index('public', 'packages', 'packages_channel_idx', array['workspace_
 select has_index('public', 'services', 'services_office_idx', array['workspace_id', 'office_id']);
 select has_index('public', 'appointment_calendar_events', 'appointment_calendar_events_connection_idx',
   array['workspace_id', 'connection_id']);
+
+select has_index('public', 'channels', 'channels_account_idx', array['workspace_id', 'account_id']);
 
 -- Varredura geral: nenhuma FK do schema public sem índice que a cubra.
 select is_empty(

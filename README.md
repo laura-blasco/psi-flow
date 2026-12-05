@@ -61,16 +61,19 @@ As migrações são aplicadas no Supabase de produção uma a uma, com o ok da r
 que as traz. A versão registrada lá é a hora em que foi aplicada, por isso difere do nome do arquivo:
 não use `supabase db push` enquanto o histórico não for alinhado com `supabase migration repair`.
 
-| Arquivo                                  | Em produção          | Versão registrada |
-| ---------------------------------------- | -------------------- | ----------------- |
-| `20261204000000_fundacao.sql`            | sim                  | 20261204164336    |
-| `20261204120000_cadastros.sql`           | sim                  | 20261204173040    |
-| `20261204140000_atendimentos.sql`        | sim                  | 20261204220901    |
-| `20261204160000_agenda_google.sql`       | não (Google pausado) | —                 |
-| `20261205090000_series_consultas.sql`    | sim                  | 20261205113406    |
-| `20261205120000_servicos_pacotes.sql`    | sim                  | 20261205114706    |
-| `20261205180000_lancamentos_avulsos.sql` | sim                  | 20261205180209    |
-| `20261205200000_perfil_profissional.sql` | sim                  | 20261205193701    |
+| Arquivo                                          | Em produção          | Versão registrada |
+| ------------------------------------------------ | -------------------- | ----------------- |
+| `20261204000000_fundacao.sql`                    | sim                  | 20261204164336    |
+| `20261204120000_cadastros.sql`                   | sim                  | 20261204173040    |
+| `20261204140000_atendimentos.sql`                | sim                  | 20261204220901    |
+| `20261204160000_agenda_google.sql`               | não (Google pausado) | —                 |
+| `20261205090000_series_consultas.sql`            | sim                  | 20261205113406    |
+| `20261205120000_servicos_pacotes.sql`            | sim                  | 20261205114706    |
+| `20261205180000_lancamentos_avulsos.sql`         | sim                  | 20261205180209    |
+| `20261205200000_perfil_profissional.sql`         | sim                  | 20261205193701    |
+| `20261205210000_indices_chaves_estrangeiras.sql` | sim                  | 20261205200534    |
+| `20261205220000_contas_bancarias.sql`            | sim                  | 20261205195758    |
+| `20261205230000_indice_canal_conta.sql`          | não (aguarda ok)     | —                 |
 
 Ao aplicar uma migração, acrescente a linha aqui no mesmo PR ou logo depois.
 
