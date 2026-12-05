@@ -53,7 +53,7 @@ export default async function PainelPage() {
       .order("starts_at"),
     supabase
       .from("appointments")
-      .select("status, net_cents, paid_at, expected_payment_on")
+      .select("status, net_cents, paid_at, expected_payment_on, package_id")
       .is("paid_at", null)
       .in("status", ["scheduled", "done"])
       .lte("expected_payment_on", in30),

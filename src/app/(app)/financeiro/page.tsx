@@ -35,11 +35,11 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
       <NavegacaoDoMes mes={mes} atual={atual} />
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="space-y-6 lg:col-span-7">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
           <CartaoResumo resumo={resumo} temEntradas={temEntradas} />
           <PorConsultorio resumo={resumo} custos={custos} temEntradas={temEntradas} />
         </div>
-        <div className="space-y-6 lg:col-span-5">
+        <div className="min-w-0 space-y-6 lg:col-span-5">
           <CartaoEntradas entradas={temEntradas ? entradas : null} />
           <Link href="/financeiro/pacotes" className="block rounded-card">
             <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
