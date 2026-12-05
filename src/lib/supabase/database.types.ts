@@ -812,6 +812,66 @@ export type Database = {
           },
         ];
       };
+      professional_profiles: {
+        Row: {
+          approach: string | null;
+          audience: string | null;
+          bio: string | null;
+          contact_email: string | null;
+          council_registration: string | null;
+          created_at: string;
+          instagram: string | null;
+          phone: string | null;
+          pix_key: string | null;
+          professional_title: string | null;
+          specialties: string | null;
+          updated_at: string;
+          website: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          approach?: string | null;
+          audience?: string | null;
+          bio?: string | null;
+          contact_email?: string | null;
+          council_registration?: string | null;
+          created_at?: string;
+          instagram?: string | null;
+          phone?: string | null;
+          pix_key?: string | null;
+          professional_title?: string | null;
+          specialties?: string | null;
+          updated_at?: string;
+          website?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          approach?: string | null;
+          audience?: string | null;
+          bio?: string | null;
+          contact_email?: string | null;
+          council_registration?: string | null;
+          created_at?: string;
+          instagram?: string | null;
+          phone?: string | null;
+          pix_key?: string | null;
+          professional_title?: string | null;
+          specialties?: string | null;
+          updated_at?: string;
+          website?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "professional_profiles_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: true;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           created_at: string;

@@ -33,7 +33,7 @@ export const RESPONSAVEL: Responsavel = {
  * Versão dos documentos. Mude quando o texto mudar de forma relevante: a versão aceita
  * fica gravada no cadastro de cada psicóloga.
  */
-export const VERSAO_DOCUMENTOS = "2026-12-04";
+export const VERSAO_DOCUMENTOS = "2026-12-05";
 
 /** Data da versão por extenso, para exibir no topo das páginas. */
 export const ATUALIZADO_EM = "4 de dezembro de 2026";

@@ -82,6 +82,11 @@ export default function PrivacidadePage() {
         <Lista>
           <li>Nome, e-mail e senha (guardamos só uma versão cifrada da senha, que nem nós conseguimos ler).</li>
           <li>
+            Dados do seu perfil profissional, se você preencher: como se apresenta, registro no conselho,
+            especialidades, abordagem, público, apresentação curta, telefone e e-mail de trabalho, site, Instagram e
+            chave PIX. Ficam visíveis só para você, dentro do Sincro.
+          </li>
+          <li>
             Dados do consultório: nome e endereço dos consultórios, serviços, valores, custos e taxas que você
             cadastrar.
           </li>
