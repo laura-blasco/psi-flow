@@ -36,8 +36,12 @@ export function SideNav() {
   );
 }
 
-/** Ajustes sai da barra do celular (abre pelo avatar no topo) para dar lugar ao botão de marcar. */
-const BOTTOM_ITEMS = NAV_ITEMS.filter((item) => item.href !== "/ajustes");
+/**
+ * Ajustes sai da barra do celular (abre pelo avatar no topo) para dar lugar ao botão de marcar.
+ * Negócio também fica fora (a barra tem 4 itens e Marcar): no celular, entra pelo Painel e pelo Financeiro.
+ */
+const FORA_DA_BARRA = new Set(["/ajustes", "/negocio"]);
+const BOTTOM_ITEMS = NAV_ITEMS.filter((item) => !FORA_DA_BARRA.has(item.href));
 
 /**
  * Navegação inferior: só no celular. O botão de marcar atendimento fica no meio

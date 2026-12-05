@@ -12,6 +12,8 @@ import { serviceSchema } from "./schemas";
 function revalidate() {
   revalidatePath("/ajustes/servicos");
   revalidatePath("/ajustes");
+  // A Estrutura do negócio usa serviços, custos e taxas.
+  revalidatePath("/negocio");
 }
 
 export async function saveService(_prev: FormState, formData: FormData): Promise<FormState> {
