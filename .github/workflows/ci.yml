@@ -51,6 +51,10 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.5.0
+      - name: Versões de migração únicas
+        run: |
+          dup=$(ls supabase/migrations/*.sql | xargs -n1 basename | cut -d_ -f1 | sort | uniq -d)
+          if [ -n "$dup" ]; then echo "::error::Duas migrações com a mesma versão: $dup. Renomeie uma delas." && exit 1; fi
       - name: Subir banco local
         run: supabase db start
       - name: Testes de isolamento (pgTAP)
