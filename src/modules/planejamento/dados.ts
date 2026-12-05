@@ -4,7 +4,7 @@ import type { LimitesDoMes } from "@/modules/financeiro/mes";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import type { ServicoParaPlanejar } from "./campos";
-import { servicosParaPlanejar } from "./servicos";
+import { semSublocacao, servicosComMedias, type ServicoComMedias } from "./servicos";
 
 type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -16,12 +16,20 @@ export async function carregarServicosParaPlanejar(
   supabase: Supabase,
   meses: readonly LimitesDoMes[],
 ): Promise<ServicoParaPlanejar[]> {
+  return semSublocacao(await carregarServicosComMedias(supabase, meses));
+}
+
+/** Todos os serviços ativos (sublocação inclusive), com médias, duração e encontros. Usado pelo simulador. */
+export async function carregarServicosComMedias(
+  supabase: Supabase,
+  meses: readonly LimitesDoMes[],
+): Promise<ServicoComMedias[]> {
   const inicio = meses[0]!.inicio.toISOString();
   const fim = meses[meses.length - 1]!.fim.toISOString();
   const [servicos, atendimentos, pacotes] = await Promise.all([
     supabase
       .from("services")
-      .select("id, name, kind, pricing, price_cents, duration_minutes")
+      .select("id, name, kind, pricing, price_cents, duration_minutes, package_sessions")
       .is("archived_at", null)
       .order("name"),
     supabase
@@ -42,5 +50,5 @@ export async function carregarServicosParaPlanejar(
   if (servicos.error) throw new Error("Não foi possível carregar os serviços.");
   if (atendimentos.error) throw new Error("Não foi possível carregar os atendimentos do mês.");
   if (pacotes.error) throw new Error("Não foi possível carregar os pacotes do mês.");
-  return servicosParaPlanejar(servicos.data, atendimentos.data, pacotes.data, meses);
+  return servicosComMedias(servicos.data, atendimentos.data, pacotes.data, meses);
 }
