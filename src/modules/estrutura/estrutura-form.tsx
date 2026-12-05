@@ -5,12 +5,14 @@ import {
   Check,
   Clock,
   Layers,
+  Lightbulb,
   Minus,
   Plus,
   RotateCcw,
   SlidersHorizontal,
   Target,
   TriangleAlert,
+  Undo2,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -27,7 +29,9 @@ import { EmptyState } from "@/ui/empty-state";
 import { Field } from "@/ui/field";
 import { PageHeader } from "@/ui/page-header";
 
+import { aplicarCaminho } from "./aplicar";
 import { duracaoDeReferencia, PADROES, servicoParaPlano } from "./campos";
+import { caminhosDoPlano, rankingPorHora, type Caminho } from "./caminhos";
 import {
   calcularPlano,
   capacidadeDasHoras,
@@ -143,6 +147,30 @@ export function EstruturaForm({
   ]);
 
   const resultado = leitura.entrada ? calcularPlano(leitura.entrada) : null;
+  const caminhos = leitura.entrada && resultado ? caminhosDoPlano(leitura.entrada, resultado) : [];
+  const precoDoCadastro = new Map(cadastro.map((s) => [s.id, cents(s.precoUnidade)]));
+
+  // Testar um caminho mexe no plano (nada é salvo); "Desfazer" volta ao que era antes.
+  const [antesDoCaminho, setAntesDoCaminho] = useState<{
+    servicos: ServicoDoPlano[];
+    minutosPorSemana: number;
+    meta: string;
+  } | null>(null);
+  const testarCaminho = (c: Caminho) => {
+    if (!leitura.entrada) return;
+    const novo = aplicarCaminho(leitura.entrada, c);
+    setAntesDoCaminho({ servicos, minutosPorSemana, meta });
+    setServicos(novo.servicos);
+    setMinutosPorSemana(novo.minutosPorSemana);
+    if (novo.metaRendaMensal !== leitura.entrada.metaRendaMensal) setMeta(centsToInput(novo.metaRendaMensal));
+  };
+  const desfazerCaminho = () => {
+    if (!antesDoCaminho) return;
+    setServicos(antesDoCaminho.servicos);
+    setMinutosPorSemana(antesDoCaminho.minutosPorSemana);
+    setMeta(antesDoCaminho.meta);
+    setAntesDoCaminho(null);
+  };
   const noPlano = new Set(servicos.map((s) => s.id));
   const paraAdicionar = cadastro.filter((s) => !noPlano.has(s.id));
 
@@ -323,6 +351,18 @@ export function EstruturaForm({
                       <div className="min-w-0">
                         <p className="font-semibold break-words">{s.nome}</p>
                         <p className="text-sm text-ink-muted">{detalheDoServico(s)}</p>
+                        {precoDoCadastro.has(s.id) && precoDoCadastro.get(s.id) !== s.valorUnidade && (
+                          <p className="flex flex-wrap items-center gap-x-2 text-xs text-brand">
+                            Testando este preço. No cadastro: {formatBRL(precoDoCadastro.get(s.id)!)}.
+                            <button
+                              type="button"
+                              onClick={() => mudarServico(s.id, { valorUnidade: precoDoCadastro.get(s.id)! })}
+                              className="min-h-11 font-semibold underline-offset-4 hover:underline"
+                            >
+                              Voltar ao preço do cadastro
+                            </button>
+                          </p>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -460,8 +500,24 @@ export function EstruturaForm({
           </Disclosure>
         </div>
 
-        <div className="lg:sticky lg:top-6 lg:col-span-5">
-          <Resultado resultado={resultado} erro={leitura.erros.geral} meta={leitura.entrada?.metaRendaMensal ?? null} />
+        <div className="lg:col-span-5">
+          <div className="space-y-6">
+            <Resultado
+              resultado={resultado}
+              erro={leitura.erros.geral}
+              meta={leitura.entrada?.metaRendaMensal ?? null}
+            />
+            {resultado && (
+              <Caminhos
+                caminhos={caminhos}
+                servicos={servicos}
+                resultado={resultado}
+                testar={testarCaminho}
+                desfazer={antesDoCaminho ? desfazerCaminho : undefined}
+              />
+            )}
+            {resultado && <Detalhes resultado={resultado} />}
+          </div>
         </div>
       </div>
     </div>
@@ -748,6 +804,34 @@ function Resultado({
             : "Abra mais horas, tire quantidades ou troque por serviços que rendem mais por hora."}
         </p>
       </section>
+    </Card>
+  );
+}
+
+function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="min-w-0 break-words text-ink-muted">{rotulo}</dt>
+      <dd className="whitespace-nowrap tabular-nums">{valor}</dd>
+    </div>
+  );
+}
+
+/** Barra de progresso em SVG (o CSP bloqueia `style` inline). */
+function Barra({ milesimos, cor }: { milesimos: number; cor: string }) {
+  return (
+    <div aria-hidden className="h-3 overflow-hidden rounded-full bg-surface-sunken">
+      <svg className="block size-full" viewBox="0 0 1000 12" preserveAspectRatio="none">
+        <rect x="0" width={milesimos} height="12" className={cn(cor, "motion-safe:transition-all")} />
+      </svg>
+    </div>
+  );
+}
+
+function Detalhes({ resultado: r }: { resultado: ResultadoPlano }) {
+  return (
+    <Card className="space-y-6">
+      <PorHora resultado={r} />
 
       <section aria-labelledby="res-conta" className="space-y-2">
         <h3 id="res-conta" className="text-sm font-semibold text-ink-muted">
@@ -782,22 +866,149 @@ function Resultado({
   );
 }
 
-function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
+function PorHora({ resultado }: { resultado: ResultadoPlano }) {
+  const ranking = rankingPorHora(resultado);
+  if (ranking.length < 2) return null;
+  const maior = ranking[0]!.ganhoPorHora;
   return (
-    <div className="flex justify-between gap-3">
-      <dt className="min-w-0 break-words text-ink-muted">{rotulo}</dt>
-      <dd className="whitespace-nowrap tabular-nums">{valor}</dd>
-    </div>
+    <section aria-labelledby="res-hora" className="space-y-2">
+      <h3 id="res-hora" className="text-sm font-semibold text-ink-muted">
+        Quanto cada hora rende
+      </h3>
+      <ul className="space-y-2">
+        {ranking.map((x, i) => (
+          <li key={x.id} className="space-y-1">
+            <div className="flex justify-between gap-3 text-sm">
+              <span className="min-w-0 break-words">{x.nome}</span>
+              <span className="font-semibold whitespace-nowrap tabular-nums">{formatBRL(x.ganhoPorHora)}/h</span>
+            </div>
+            <Barra
+              milesimos={maior > 0 ? Math.max(0, Math.round((x.ganhoPorHora / maior) * 1000)) : 0}
+              cor={i === 0 ? "fill-brand" : "fill-ink-muted/40"}
+            />
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-ink-muted">Já sem imposto, taxas e custo por encontro, contando o intervalo.</p>
+    </section>
   );
 }
 
-/** Barra de progresso em SVG (o CSP bloqueia `style` inline). */
-function Barra({ milesimos, cor }: { milesimos: number; cor: string }) {
+function unidadesDe(servicos: readonly ServicoDoPlano[], id: string, n: number): string {
+  const tipo = servicos.find((s) => s.id === id)?.tipo ?? "atendimento";
+  return plural(n, UNIDADE[tipo][0], UNIDADE[tipo][1]);
+}
+
+function textoDoCaminho(
+  c: Caminho,
+  servicos: readonly ServicoDoPlano[],
+): { titulo: string; texto: string; acao: string } {
+  switch (c.tipo) {
+    case "preco":
+      return c.realista
+        ? {
+            titulo: `Cobrar ${formatBRL(c.precoNovo)} em ${c.nome}`,
+            texto: `Hoje ${formatBRL(c.precoAtual)}. Fecha a meta com a mesma agenda.`,
+            acao: "Testar este preço",
+          }
+        : {
+            titulo: "Só com preço não fecha",
+            texto: `Seria preciso cobrar ${formatBRL(c.precoNovo)} em ${c.nome} (hoje ${formatBRL(
+              c.precoAtual,
+            )}). Combine com mais atendimentos ou outro caminho.`,
+            acao: "",
+          };
+    case "mais":
+      return {
+        titulo: `Mais ${unidadesDe(servicos, c.servicoId, c.unidadesMes)} de ${c.nome} por mês`,
+        texto: `É o que mais rende por hora. Usa mais ${horas(c.minutosMes)}${
+          c.cabe ? " e cabe nas suas horas." : ", e aí passa das suas horas."
+        }`,
+        acao: "Testar",
+      };
+    case "abrir-horas":
+      return {
+        titulo: `Abrir mais ${horas(c.minutosPorSemana)} por semana`,
+        texto: "Assim tudo o que está no plano cabe na agenda.",
+        acao: "Testar",
+      };
+    case "cortar":
+      return {
+        titulo: `Tirar ${unidadesDe(servicos, c.servicoId, c.unidadesMes)} de ${c.nome} por mês`,
+        texto: `É o que rende menos por hora. Libera horas, e o mês fica ${formatBRL(c.perdaMensal)} menor.`,
+        acao: "Testar",
+      };
+    case "meta":
+      return {
+        titulo: `Ajustar a meta para ${formatBRL(c.metaPossivel)}`,
+        texto: "É o que este plano entrega hoje, sem mudar mais nada.",
+        acao: "Usar esta meta",
+      };
+    case "folga":
+      return {
+        titulo: `Ainda cabem ${unidadesDe(servicos, c.servicoId, c.unidadesMes)} de ${c.nome} por mês`,
+        texto: `Você tem ${horas(c.minutosLivres)} livres no mês. Seriam mais ${formatBRL(
+          c.ganhoMensal,
+        )}, ou guarde as horas para estudo e supervisão.`,
+        acao: "Testar",
+      };
+  }
+}
+
+function Caminhos({
+  caminhos,
+  servicos,
+  resultado,
+  testar,
+  desfazer,
+}: {
+  caminhos: Caminho[];
+  servicos: readonly ServicoDoPlano[];
+  resultado: ResultadoPlano;
+  testar: (c: Caminho) => void;
+  desfazer?: () => void;
+}) {
+  if (caminhos.length === 0 && !desfazer) return null;
+  const fechado = resultado.situacao === "bate";
   return (
-    <div aria-hidden className="h-3 overflow-hidden rounded-full bg-surface-sunken">
-      <svg className="block size-full" viewBox="0 0 1000 12" preserveAspectRatio="none">
-        <rect x="0" width={milesimos} height="12" className={cn(cor, "motion-safe:transition-all")} />
-      </svg>
-    </div>
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-3 font-semibold">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-brand-soft text-brand">
+            <Lightbulb aria-hidden className="size-4" />
+          </span>
+          {fechado ? "Plano fechado. E agora?" : "Caminhos para fechar o plano"}
+        </h2>
+        {desfazer && (
+          <Button variant="quiet" onClick={desfazer}>
+            <Undo2 aria-hidden className="size-4" />
+            Desfazer
+          </Button>
+        )}
+      </div>
+      {caminhos.length > 0 && (
+        <ul className="divide-y divide-line">
+          {caminhos.map((c) => {
+            const t = textoDoCaminho(c, servicos);
+            return (
+              <li key={c.tipo} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="font-semibold">{t.titulo}</p>
+                  <p className="text-sm text-ink-muted">{t.texto}</p>
+                </div>
+                {t.acao && (
+                  <Button variant="soft" onClick={() => testar(c)}>
+                    {t.acao}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="text-xs text-ink-muted">
+        Cada caminho muda uma coisa só. Testar mexe no plano desta tela, não no seu cadastro.
+      </p>
+    </Card>
   );
 }
