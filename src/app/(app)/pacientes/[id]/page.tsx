@@ -33,7 +33,7 @@ const LINK_KIND_OPTIONS = [
 ];
 
 const quickAction =
-  "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-hairline bg-surface px-3 text-sm font-semibold text-brand shadow-raised-sm hover:bg-surface-raised";
+  "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-hairline bg-surface px-3 text-sm font-semibold text-brand hover:bg-surface-sunken md:min-h-10 md:flex-none md:px-4";
 
 export default async function PacientePage({ params }: PageProps<"/pacientes/[id]">) {
   const { id } = await params;
@@ -68,7 +68,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
   const profileIsEmpty = !patient.phone && !patient.email && !patient.address && !patient.summary;
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-2xl space-y-8">
       <PageHeader
         title={patient.full_name}
         eyebrow={patient.archived_at ? "Paciente arquivada" : "Paciente"}

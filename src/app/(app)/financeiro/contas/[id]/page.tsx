@@ -93,7 +93,11 @@ export default async function ExtratoPage({ params, searchParams }: PageProps<"/
             valor={formatarSaldo(extrato.saldoInicial)}
             negativo={extrato.saldoInicial < 0}
           />
-          <Total rotulo="Entrou" valor={formatBRL(extrato.entradas)} className="text-positive" />
+          <Total
+            rotulo="Entrou"
+            valor={formatBRL(extrato.entradas)}
+            className={extrato.entradas === 0 ? "text-ink-muted" : "text-positive"}
+          />
           <Total rotulo="Saiu" valor={formatBRL(extrato.saidas)} />
           <Total
             rotulo={mes.ano === atual.ano && mes.mes === atual.mes ? "Saldo hoje" : "Saldo no fim"}
@@ -199,7 +203,7 @@ function LinhaDoExtrato({
     >
       <div className="flex items-center gap-2 py-2 pr-3 pl-1 sm:pl-2">
         <details className="group min-w-0 flex-1">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-2xl px-3 py-1 hover:bg-surface-sunken/60 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-1 hover:bg-surface-sunken/60 [&::-webkit-details-marker]:hidden">
             <span
               className={cn(
                 "hidden size-9 shrink-0 items-center justify-center rounded-xl sm:flex",

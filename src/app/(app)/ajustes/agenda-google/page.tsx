@@ -59,7 +59,9 @@ export default async function GoogleAgendaPage({ searchParams }: PageProps<"/aju
           role="status"
           className={cn(
             "flex items-start gap-2 rounded-xl px-4 py-3 text-sm font-medium",
-            notice.tone === "ok" ? "bg-surface text-positive shadow-raised-sm" : "bg-danger-soft text-danger",
+            notice.tone === "ok"
+              ? "bg-surface text-positive ring-1 ring-hairline ring-inset"
+              : "bg-danger-soft text-danger",
           )}
         >
           {notice.tone === "ok" ? (
@@ -74,7 +76,7 @@ export default async function GoogleAgendaPage({ searchParams }: PageProps<"/aju
       {!conn && (
         <Card className="space-y-4">
           <div className="flex items-center gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface text-brand shadow-raised-sm">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-surface text-brand ring-1 ring-hairline ring-inset">
               <CalendarCheck2 aria-hidden className="size-5" />
             </span>
             <h2 className="font-semibold">Veja seus atendimentos no Google Agenda</h2>
@@ -88,7 +90,7 @@ export default async function GoogleAgendaPage({ searchParams }: PageProps<"/aju
           {configured ? (
             <a
               href={CONNECT_HREF}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-on-brand shadow-raised-sm hover:bg-brand-strong sm:w-auto"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-on-brand shadow-raised-sm hover:bg-brand-strong sm:w-auto"
             >
               Conectar Google Agenda
             </a>
@@ -116,7 +118,7 @@ export default async function GoogleAgendaPage({ searchParams }: PageProps<"/aju
                 {configured && (
                   <a
                     href={CONNECT_HREF}
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-5 font-semibold text-on-brand"
+                    className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-5 font-semibold text-on-brand"
                   >
                     Reconectar
                   </a>

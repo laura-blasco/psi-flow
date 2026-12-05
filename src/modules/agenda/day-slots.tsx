@@ -75,7 +75,7 @@ export function DaySlots({
   return (
     <section
       aria-label="Horários do dia"
-      className="flex min-w-0 flex-col rounded-2xl border border-hairline bg-surface-raised p-2 sm:p-3"
+      className="flex min-w-0 flex-col rounded-lg border border-hairline bg-surface-raised p-2 sm:p-3"
     >
       <div className="flex items-baseline justify-between gap-2 px-1 pt-1">
         <h3 className="text-sm font-bold text-ink first-letter:uppercase">
@@ -164,7 +164,7 @@ function Entry({
       <li
         data-marcado=""
         className={cn(
-          "flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm",
+          "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm",
           entry.competes ? "border-l-4 border-brand bg-surface-sunken text-ink" : "bg-surface-sunken/60 text-ink-muted",
         )}
       >
@@ -187,7 +187,7 @@ function Entry({
       <li
         data-escolhido=""
         className={cn(
-          "flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold",
+          "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold",
           clash ? "bg-danger-soft text-danger ring-1 ring-danger/50 ring-inset" : "bg-brand text-on-brand",
         )}
       >
@@ -214,7 +214,7 @@ function Entry({
               : `Marcar às ${time}, só ${formatDuration(entry.freeMinutes)} livres`
         }
         className={cn(
-          "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors",
+          "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors",
           entry.selected
             ? "bg-brand font-semibold text-on-brand"
             : "text-ink hover:bg-brand-soft hover:text-brand-strong focus-visible:bg-brand-soft",

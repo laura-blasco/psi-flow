@@ -129,8 +129,19 @@ export function DayList({
                   {item.row.package_id ? (
                     <span className="font-semibold text-ink">Pacote</span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 font-semibold text-ink">
-                      {item.row.paid_at && <CircleDollarSign aria-label="Pago" className="size-3.5 text-positive" />}
+                    // R$ 0,00 em cinza neutro (ícone e texto), nunca verde: não há dinheiro a celebrar.
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 font-semibold",
+                        item.row.price_cents === 0 ? "text-ink-muted" : "text-ink",
+                      )}
+                    >
+                      {item.row.paid_at && (
+                        <CircleDollarSign
+                          aria-label="Pago"
+                          className={cn("size-3.5", item.row.price_cents === 0 ? "text-ink-muted" : "text-positive")}
+                        />
+                      )}
                       {formatBRL(cents(item.row.price_cents))}
                     </span>
                   )}
@@ -143,7 +154,7 @@ export function DayList({
                 <Link
                   href={`/agenda/${item.row.id}?dia=${day}`}
                   aria-label="Editar atendimento"
-                  className="-mr-2 flex size-11 items-center justify-center rounded-xl text-ink-muted hover:text-ink"
+                  className="-mr-2 flex size-11 items-center justify-center rounded-lg text-ink-muted hover:text-ink"
                 >
                   <Pencil aria-hidden className="size-4" />
                 </Link>

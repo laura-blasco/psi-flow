@@ -43,7 +43,7 @@ export default async function ContasDoFinanceiroPage({ searchParams }: PageProps
         </EmptyState>
         <Link
           href="/ajustes/contas"
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-5 text-sm font-semibold text-on-brand shadow-brand transition-all hover:-translate-y-0.5 hover:bg-brand-strong active:scale-[0.97] sm:w-auto"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-on-brand shadow-brand transition-all hover:bg-brand-strong active:scale-[0.97] sm:w-auto"
         >
           <Landmark aria-hidden className="size-4" /> Cadastrar contas
         </Link>
@@ -65,7 +65,7 @@ export default async function ContasDoFinanceiroPage({ searchParams }: PageProps
       <PageHeader title="Contas" eyebrow="Financeiro" back={{ href: "/financeiro", label: "Financeiro" }}>
         <Link
           href="/ajustes/contas"
-          className="inline-flex min-h-11 items-center gap-2 rounded-2xl px-3 text-sm font-medium text-brand underline-offset-4 hover:underline"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-brand underline-offset-4 hover:underline"
         >
           <Settings2 aria-hidden className="size-4" /> Cadastrar e editar
         </Link>
@@ -94,7 +94,7 @@ export default async function ContasDoFinanceiroPage({ searchParams }: PageProps
               <Link href={`/financeiro/contas/${conta.id}?${mesNaUrl}`} className="block rounded-card">
                 <Card className="space-y-3 transition-shadow hover:shadow-raised-sm">
                   <div className="flex items-center gap-3">
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
                       <Icone aria-hidden className="size-5" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -121,7 +121,12 @@ export default async function ContasDoFinanceiroPage({ searchParams }: PageProps
                   <dl className="grid grid-cols-3 gap-2 text-sm">
                     <div className="min-w-0 rounded-xl bg-surface-sunken px-3 py-2">
                       <dt className="text-xs text-ink-muted">Entrou</dt>
-                      <dd className="truncate font-semibold text-positive tabular-nums">
+                      <dd
+                        className={cn(
+                          "truncate font-semibold tabular-nums",
+                          resumo.entradasNoPeriodo === 0 ? "text-ink-muted" : "text-positive",
+                        )}
+                      >
                         {formatBRL(resumo.entradasNoPeriodo)}
                       </dd>
                     </div>
@@ -151,7 +156,7 @@ export default async function ContasDoFinanceiroPage({ searchParams }: PageProps
       {soltos.length > 0 && (
         <Link href={`/financeiro/contas/sem-conta?${mesNaUrl}`} className="block rounded-card">
           <Card className="flex items-center gap-3 transition-shadow hover:shadow-raised-sm">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-sunken text-ink-muted">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-surface-sunken text-ink-muted">
               <CircleHelp aria-hidden className="size-5" />
             </span>
             <span className="min-w-0 flex-1">

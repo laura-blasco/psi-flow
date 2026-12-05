@@ -400,7 +400,7 @@ function Fields({
       />
 
       {isPackageService && (
-        <div className="space-y-4 rounded-2xl bg-brand-soft/60 p-4">
+        <div className="space-y-4 rounded-lg bg-brand-soft/60 p-4">
           <FormSelect
             label="Pacote"
             name="packageId"
@@ -479,7 +479,7 @@ function Fields({
             onChange={(e) => setTime(e.target.value)}
           />
         </div>
-        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+        <div className="grid gap-4">
           <DatePickerCalendar
             value={date}
             onChange={changeDate}
@@ -556,7 +556,7 @@ function Fields({
 
       <fieldset>
         <legend className="mb-1.5 block text-sm font-semibold text-ink">Modalidade</legend>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid w-full grid-cols-2 gap-2 md:inline-grid md:w-auto">
           {(
             [
               { value: "in_person", label: "Presencial", Icon: Building2 },
@@ -569,10 +569,10 @@ function Fields({
               aria-pressed={modality === value}
               onClick={() => chooseModality(value)}
               className={cn(
-                "flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all",
+                "flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors md:min-h-10 md:px-5",
                 modality === value
                   ? "bg-brand text-on-brand shadow-inset"
-                  : "bg-surface text-ink-muted shadow-raised-sm hover:text-ink",
+                  : "bg-surface text-ink-muted ring-1 ring-hairline ring-inset hover:bg-surface-sunken hover:text-ink",
               )}
             >
               <Icon aria-hidden className="size-4" />
@@ -782,7 +782,7 @@ function RepeatFields(props: {
         ]}
       />
       {repeat && (
-        <div className="space-y-4 rounded-2xl bg-brand-soft/60 p-4">
+        <div className="space-y-4 rounded-lg bg-brand-soft/60 p-4">
           <Segmented
             legend="Termina"
             name="endKind"

@@ -36,7 +36,7 @@ export function ShortcutHint({ items }: { items: [string, string][] }) {
       {items.map(([key, label], i) => (
         <span key={key}>
           {i > 0 && " · "}
-          <kbd className="rounded-md bg-surface px-1.5 py-0.5 font-sans font-semibold text-ink shadow-raised-sm">
+          <kbd className="rounded-md bg-surface px-1.5 py-0.5 font-sans font-semibold text-ink ring-1 ring-hairline ring-inset">
             {key}
           </kbd>{" "}
           {label}

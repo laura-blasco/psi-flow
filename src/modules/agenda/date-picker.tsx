@@ -51,10 +51,10 @@ export function DatePickerCalendar({
 
   const plannedSet = new Set(planned);
   const navButton =
-    "inline-flex size-11 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-brand-soft hover:text-brand";
+    "inline-flex size-11 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-brand-soft hover:text-brand";
 
   return (
-    <div className="rounded-2xl border border-hairline bg-surface-raised p-2 sm:p-3">
+    <div className="rounded-lg border border-hairline bg-surface-raised p-2 sm:p-3">
       <div className="mb-1 flex items-center justify-between gap-2">
         <button
           type="button"
@@ -105,7 +105,7 @@ export function DatePickerCalendar({
                   weekend ? ", fim de semana" : ""
                 }, ${atendimentosLabel(count)}${isPlanned ? ", entra nesta marcação" : ""}`}
                 className={cn(
-                  "relative flex min-h-11 flex-col items-center justify-center rounded-xl text-sm font-semibold tabular-nums transition-colors",
+                  "relative flex min-h-11 flex-col items-center justify-center rounded-lg text-sm font-semibold tabular-nums transition-colors",
                   isSelected
                     ? "bg-brand text-on-brand shadow-brand"
                     : isPlanned

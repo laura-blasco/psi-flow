@@ -37,14 +37,14 @@ export function PatientList({ patients, emptyText }: { patients: PatientListItem
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar pelo nome"
             autoComplete="off"
-            className="min-h-11 w-full rounded-xl bg-surface-raised pr-4 pl-12 text-base text-ink shadow-inset ring-1 ring-line outline-none ring-inset placeholder:text-ink-muted/70"
+            className="min-h-11 w-full rounded-lg bg-surface-raised pr-4 pl-12 text-base text-ink shadow-inset ring-1 ring-line outline-none ring-inset placeholder:text-ink-muted/70"
           />
         </div>
       )}
       <p className="sr-only" aria-live="polite">
         {visible.length} paciente(s) encontrado(s)
       </p>
-      <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface shadow-raised">
+      <ul className="divide-y divide-line overflow-hidden rounded-card border border-hairline bg-surface shadow-raised">
         {visible.map((p) => (
           <li key={p.id}>
             <Link

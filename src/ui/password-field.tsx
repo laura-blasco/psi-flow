@@ -25,7 +25,7 @@ export function PasswordField(props: PasswordFieldProps) {
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? "Ocultar senha" : "Mostrar senha"}
           aria-pressed={visible}
-          className="flex size-11 items-center justify-center rounded-xl text-ink-muted transition-colors hover:text-brand"
+          className="flex size-11 items-center justify-center rounded-lg text-ink-muted transition-colors hover:text-brand"
         >
           <Icon aria-hidden className="size-5" />
         </button>

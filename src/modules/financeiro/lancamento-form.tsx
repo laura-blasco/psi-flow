@@ -66,7 +66,9 @@ export function LancamentoForm({
   const chip = (ativo: boolean) =>
     cn(
       "inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium transition-all",
-      ativo ? "bg-brand text-on-brand shadow-inset" : "bg-surface text-ink-muted shadow-raised-sm hover:text-ink",
+      ativo
+        ? "bg-brand text-on-brand shadow-inset"
+        : "bg-surface text-ink-muted ring-1 ring-hairline ring-inset hover:bg-surface-sunken hover:text-ink",
     );
 
   return (
@@ -169,9 +171,9 @@ export function LancamentoForm({
         {/* Descrição e consultório ficam recolhidos: o lançamento rápido não precisa deles. */}
         <details
           open={Boolean(lancamento?.description || lancamento?.office_id)}
-          className="group rounded-2xl bg-surface-sunken/60 [&[open]]:pb-4"
+          className="group rounded-lg bg-surface-sunken/60 [&[open]]:pb-4"
         >
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-4 text-sm font-semibold text-brand [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 text-sm font-semibold text-brand [&::-webkit-details-marker]:hidden">
             {consultorios.length > 0 ? "Descrição e consultório" : "Descrição"}{" "}
             <span className="font-normal text-ink-muted">(opcional)</span>
             <ChevronDown aria-hidden className="ml-auto size-4 transition-transform group-open:rotate-180" />

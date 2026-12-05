@@ -92,7 +92,7 @@ export function PagarComConta({
               type="button"
               onClick={() => ref.current?.close()}
               aria-label="Fechar sem marcar como pago"
-              className="-mt-1 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-muted hover:text-ink"
+              className="-mt-1 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:text-ink"
             >
               <X aria-hidden className="size-5" />
             </button>
@@ -107,7 +107,7 @@ export function PagarComConta({
                   <label
                     key={c.id}
                     className={cn(
-                      "flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl px-4 text-sm font-semibold transition-colors",
+                      "flex min-h-12 cursor-pointer items-center gap-3 rounded-lg px-4 text-sm font-semibold transition-colors",
                       ativa
                         ? "bg-brand-soft text-brand-strong ring-1 ring-brand/30 ring-inset"
                         : "bg-surface-sunken text-ink hover:text-brand",

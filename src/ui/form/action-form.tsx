@@ -77,7 +77,7 @@ export function ActionForm({
         {state.error && (
           <p
             role="alert"
-            className="mb-4 rounded-2xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger motion-safe:animate-surgir"
+            className="mb-4 rounded-lg bg-danger-soft px-4 py-3 text-sm font-medium text-danger motion-safe:animate-surgir"
           >
             {state.error}
           </p>

@@ -1,64 +1,64 @@
 @import "tailwindcss";
 
 /*
- * Sistema visual do Sincro: "porcelana e bordô". Fundo rosé calmo, cards de
- * porcelana em camadas bem definidas e bordô como a única voz de ação.
- * Três níveis: tela (canvas) < cards (surface) < flutuantes (barra, menus).
- * Dentro de um card, blocos aninhados usam o tom "linho" (surface-sunken),
- * plano, sem sombra: sombra afundada só em campos de digitar.
+ * Sistema visual do Sincro: "papel e bordô" (2026-12-05, pedido da Laura).
+ * Fundo plano cinza-papel, cards e barra lateral brancos com borda fina de
+ * 1px, sem gradientes nem sombras borradas. Bordô é a única voz de ação.
+ * Dentro de um card, blocos aninhados usam o cinza "sunken", plano.
+ * Raios: cards 12px (rounded-card / rounded-xl), botões e campos 8px (rounded-lg).
+ * Sombra: no máximo 0 1px 2px a 4%; só o que flutua (barra inferior, menus,
+ * folhas, avisos) tem uma sombra curta para se separar do conteúdo.
  * Regras: contraste de texto AA (>= 4.5:1), alvos de toque >= 44px,
- * bordô = marca/ação (nunca "erro"); positivo = sálvia; atenção = argila.
- * Contrastes conferidos por cálculo (WCAG 2.1), no fundo mais escuro em que
- * cada cor aparece (canvas #f2e3e6, linho ou tons "soft"): ink 12,4:1,
- * ink-muted 5,8:1, brand 8,0:1, danger 5,1:1, positive 5,1:1,
+ * bordô = marca/ação (nunca "erro"); positivo = verde; atenção = laranja #C2410C.
+ * Contrastes conferidos por cálculo (WCAG 2.1) no fundo mais escuro em que
+ * cada cor aparece (sunken #F3F2EE ou tons "soft"): ink 15,0:1,
+ * ink-muted 4,9:1, brand 8,5:1, danger 4,6:1, positive 5,4:1,
  * branco sobre bordô 10,0:1.
+ * O cinza secundário da especificação (#71717A) dá 4,47:1 no fundo #F7F6F3 e
+ * reprova no AA; #65656D é o tom mais próximo que passa em todos os fundos.
  */
 @theme {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 
-  --color-canvas: #f7ece8;
-  --color-surface: #fdf8f6;
-  --color-surface-raised: #fffcfb;
-  --color-surface-sunken: #f5eae6;
-  --color-ink: #2b2227;
-  --color-ink-muted: #63535a;
-  --color-line: #ead9d3;
-  /* Contorno fino dos cards: bordô quase transparente, nunca branco. */
-  --color-hairline: rgb(122 31 61 / 0.09);
+  --color-canvas: #f7f6f3;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunken: #f3f2ee;
+  --color-ink: #18181b;
+  --color-ink-muted: #65656d;
+  --color-line: #e6e4df;
+  /* Contorno dos cards e da barra lateral: 1px sólido. */
+  --color-hairline: #e6e4df;
 
   --color-brand: #7a1f3d;
   --color-brand-strong: #5c1730;
-  --color-brand-soft: #f5e1e7;
+  /* Rosa bem claro: só para estados de seleção (item ativo, opção marcada). */
+  --color-brand-soft: #f6e9ed;
   --color-on-brand: #ffffff;
-  /* "white" só aparece em véus translúcidos (hovers, vidro). Um creme
-     quente no lugar do branco puro deixa esses brilhos mais suaves. */
-  --color-white: #fff6f1;
+  --color-white: #ffffff;
 
-  /* Acentos decorativos (nunca para texto): tirados da ilustração. */
+  /* Acentos decorativos (nunca para texto): usados só na entrada pública. */
   --color-peach: #f3cdb9;
   --color-blush: #ecc4d0;
   --color-sage: #d9e5d4;
-  /* Sábado e domingo no calendário: cinza porcelana (tinta 12:1, secundário 5,7:1). */
-  --color-weekend: #e8e3e4;
+  /* Sábado e domingo no calendário. */
+  --color-weekend: #f3f2ee;
 
   --color-positive: #2f6a4a;
-  --color-positive-soft: #e3eee3;
-  --color-danger: #a63d0c;
-  --color-danger-soft: #fbe5da;
+  --color-positive-soft: #eaf2ea;
+  --color-danger: #c2410c;
+  --color-danger-soft: #fff1ea;
 
-  --radius-card: 1.5rem;
+  --radius-card: 0.75rem;
 
-  /*
-   * Sombras em camadas, tingidas de vinho: uma curta e nítida que assenta o
-   * card e uma longa e difusa que o descola da tela. Sem luz branca (o halo
-   * que a Laura achou forte demais). Cada nível tem a sua.
-   */
-  --shadow-raised: 0 1px 2px rgb(92 34 52 / 0.05), 0 10px 28px -14px rgb(110 40 60 / 0.2);
-  --shadow-raised-sm: 0 1px 2px rgb(92 34 52 / 0.07), 0 4px 10px -6px rgb(110 40 60 / 0.18);
-  --shadow-lifted: 0 2px 4px rgb(92 34 52 / 0.05), 0 20px 40px -18px rgb(110 40 60 / 0.3);
-  --shadow-inset: inset 0 1px 3px rgb(92 34 52 / 0.1);
-  --shadow-brand: 0 1px 2px rgb(92 23 48 / 0.2), 0 8px 18px -8px rgb(122 31 61 / 0.45);
-  --shadow-float: 0 1px 3px rgb(92 34 52 / 0.08), 0 16px 36px -12px rgb(92 34 52 / 0.32);
+  /* Sem sombras borradas: o relevo vem da borda de 1px. */
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-raised-sm: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-lifted: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-inset: 0 0 #0000;
+  --shadow-brand: 0 1px 2px rgb(0 0 0 / 0.04);
+  /* Só para o que flutua sobre o conteúdo (barra inferior, menus, avisos). */
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 12px -4px rgb(24 24 27 / 0.12);
 
   --animate-flutuar: flutuar 5s ease-in-out infinite;
   /* backwards, não both: um transform que fica preso depois da animação vira
@@ -101,8 +101,6 @@
   }
   body {
     @apply bg-canvas font-sans text-ink antialiased;
-    background-image: linear-gradient(165deg, #f8eee9 0%, #f6e8e4 45%, #f2e3e6 100%);
-    background-attachment: fixed;
     overscroll-behavior-y: none;
   }
   :focus-visible {

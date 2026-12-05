@@ -216,7 +216,7 @@ export function SimuladorForm({
       <div className="sticky top-[4.5rem] z-20 lg:hidden">
         <a
           href="#resultado"
-          className="flex min-h-12 items-center justify-between rounded-2xl bg-brand px-4 py-2 text-on-brand shadow-float"
+          className="flex min-h-12 items-center justify-between rounded-lg bg-brand px-4 py-2 text-on-brand shadow-float"
         >
           <span className="min-w-0 truncate text-xs font-semibold">Preço mínimo · {nomePrincipal}</span>
           <span className="text-lg font-bold tabular-nums">
@@ -442,7 +442,7 @@ export function SimuladorForm({
                     onClick={() => removerCusto(item.id)}
                     aria-label={`Remover ${item.rotulo || `custo ${i + 1}`}`}
                     className={cn(
-                      "flex size-11 items-center justify-center rounded-xl text-ink-muted hover:text-ink",
+                      "flex size-11 items-center justify-center rounded-lg text-ink-muted hover:text-ink",
                       erros[`custo-${item.id}`] && "mb-5",
                     )}
                   >
@@ -566,7 +566,7 @@ function Secao({
     <Card>
       <section aria-labelledby={id} className="space-y-4">
         <h2 id={id} className="flex items-center gap-3 font-semibold">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-surface text-brand shadow-raised-sm">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-surface text-brand ring-1 ring-hairline ring-inset">
             <Icone aria-hidden className="size-4" />
           </span>
           {titulo}
@@ -597,7 +597,7 @@ function Sugestoes({
             <button
               type="button"
               onClick={s.aplicar}
-              className="min-h-11 rounded-xl bg-surface-raised px-3 text-left text-sm text-brand ring-1 ring-line ring-inset hover:text-brand-strong hover:ring-brand/30"
+              className="min-h-11 rounded-lg bg-surface-raised px-3 text-left text-sm text-brand ring-1 ring-line ring-inset hover:text-brand-strong hover:ring-brand/30"
             >
               {verbo} {s.rotulo}
             </button>
@@ -934,7 +934,7 @@ function OutroServicoItem({
 }) {
   const erro = (campo: "valor" | "quantidade" | "duracao" | "encontros" | "taxa") => erros[`outro-${o.id}-${campo}`];
   return (
-    <li className="space-y-3 rounded-2xl bg-surface-sunken p-4">
+    <li className="space-y-3 rounded-lg bg-surface-sunken p-4">
       <div className="grid grid-cols-[1fr_auto] items-end gap-2">
         <Field
           label={`Serviço ${numero}${o.servicoId ? " · do cadastro" : ""}`}
@@ -949,7 +949,7 @@ function OutroServicoItem({
           type="button"
           onClick={remover}
           aria-label={`Remover ${o.nome || `serviço ${numero}`}`}
-          className="flex size-11 items-center justify-center rounded-xl text-ink-muted hover:text-ink"
+          className="flex size-11 items-center justify-center rounded-lg text-ink-muted hover:text-ink"
         >
           <Trash2 aria-hidden className="size-5" />
         </button>

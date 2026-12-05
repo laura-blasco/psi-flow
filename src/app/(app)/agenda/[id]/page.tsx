@@ -79,7 +79,7 @@ export default async function AtendimentoPage({ params, searchParams }: PageProp
   };
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader
         title={appt.patient?.full_name ?? appt.title ?? "Atendimento"}
         eyebrow={`${formatDayLabel(start.date)} · ${start.time} · ${STATUS_LABEL[appt.status]}`}
@@ -147,7 +147,7 @@ export default async function AtendimentoPage({ params, searchParams }: PageProp
           </dl>
         )}
         {appt.paid_at && !appt.package_id && contas.length > 0 && (
-          <div className="space-y-1 rounded-2xl bg-surface-sunken px-4 py-3">
+          <div className="space-y-1 rounded-lg bg-surface-sunken px-4 py-3">
             <p className="text-xs text-ink-muted">Em qual conta o pagamento caiu</p>
             <MoverForm origem="atendimento" id={appt.id} contaAtual={appt.account_id} contas={contas} />
           </div>

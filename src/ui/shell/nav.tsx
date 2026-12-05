@@ -12,7 +12,7 @@ import { NAV_ITEMS, isActive, type NavItem } from "./nav-items";
 export function SideNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Principal" className="space-y-1.5">
+    <nav aria-label="Principal" className="space-y-1">
       {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
         const active = isActive(pathname, href);
         return (
@@ -21,20 +21,13 @@ export function SideNav() {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "group flex min-h-12 items-center gap-3.5 rounded-2xl px-4 text-sm transition-all duration-200",
+              "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-200",
               active
-                ? "bg-surface-raised font-semibold text-brand shadow-raised-sm"
+                ? "bg-brand-soft font-semibold text-brand"
                 : "text-ink-muted hover:bg-surface-sunken hover:text-ink",
             )}
           >
-            <span
-              className={cn(
-                "flex size-8 items-center justify-center rounded-xl transition-colors",
-                active ? "bg-brand-soft" : "group-hover:bg-surface-raised",
-              )}
-            >
-              <Icon aria-hidden className="size-[18px]" />
-            </span>
+            <Icon aria-hidden className="size-[18px] shrink-0" />
             {label}
           </Link>
         );
@@ -61,7 +54,7 @@ export function BottomNav() {
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
     >
       <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-canvas via-canvas/85 to-transparent" />
-      <ul className="pointer-events-auto mx-auto grid max-w-lg grid-cols-5 items-end rounded-[1.75rem] border border-hairline bg-surface/90 px-1 shadow-float backdrop-blur-md">
+      <ul className="pointer-events-auto mx-auto grid max-w-lg grid-cols-5 items-end rounded-2xl border border-hairline bg-surface px-1 shadow-float">
         {left.map((item) => (
           <BottomLink key={item.href} item={item} active={isActive(pathname, item.href)} />
         ))}

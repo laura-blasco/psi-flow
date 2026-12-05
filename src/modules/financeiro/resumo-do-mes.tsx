@@ -23,11 +23,17 @@ const ORIGENS: { chave: OrigemDaEntrada; rotulo: string }[] = [
   { chave: "avulsos", rotulo: "Entradas avulsas" },
 ];
 
-/** Valor com sinal: negativos em laranja de alerta (bordô é a marca, não erro). */
+/** Valor com sinal: negativos em laranja de alerta (bordô é a marca, não erro); zero em cinza, nunca verde. */
 function Saldo({ valor, className }: { valor: Cents; className?: string }) {
   const negativo = valor < 0;
   return (
-    <span className={cn("tabular-nums", negativo ? "text-danger" : "text-positive", className)}>
+    <span
+      className={cn(
+        "tabular-nums",
+        negativo ? "text-danger" : valor === 0 ? "text-ink-muted" : "text-positive",
+        className,
+      )}
+    >
       {negativo ? `− ${formatBRL(cents(-valor))}` : formatBRL(valor)}
     </span>
   );
@@ -38,7 +44,7 @@ export function NavegacaoDoMes({ mes, atual, base = "/financeiro" }: { mes: Mes;
   const proximo = somarMeses(mes, 1);
   const ehAtual = mes.ano === atual.ano && mes.mes === atual.mes;
   const seta =
-    "flex size-11 items-center justify-center rounded-xl border border-hairline bg-surface text-brand shadow-raised-sm hover:bg-surface-raised";
+    "flex size-11 items-center justify-center rounded-lg border border-hairline bg-surface text-brand shadow-raised-sm hover:bg-surface-raised";
   return (
     <nav aria-label="Escolher mês" className="flex items-center gap-2">
       <Link href={`${base}?mes=${mesParaTexto(anterior)}`} className={seta} aria-label={rotuloDoMes(anterior)}>

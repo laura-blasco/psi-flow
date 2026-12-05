@@ -28,7 +28,7 @@ export function ViewSwitch({ view, day }: { view: AgendaView; day: string }) {
   return (
     <nav
       aria-label="Visão da agenda"
-      className="grid grid-cols-2 gap-1 rounded-2xl bg-surface-sunken p-1 ring-1 ring-hairline ring-inset"
+      className="grid w-full grid-cols-2 gap-1 rounded-lg bg-surface-sunken p-1 ring-1 ring-hairline ring-inset md:inline-grid md:w-auto"
     >
       {items.map(({ value, label, Icon }) => (
         <Link
@@ -37,8 +37,10 @@ export function ViewSwitch({ view, day }: { view: AgendaView; day: string }) {
           aria-current={view === value ? "page" : undefined}
           replace
           className={cn(
-            "flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all",
-            view === value ? "bg-surface-raised text-brand shadow-raised-sm" : "text-ink-muted hover:text-ink",
+            "flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors md:min-h-9 md:px-5",
+            view === value
+              ? "bg-surface text-brand shadow-raised-sm ring-1 ring-hairline"
+              : "text-ink-muted hover:text-ink",
           )}
         >
           <Icon aria-hidden className="size-4" />

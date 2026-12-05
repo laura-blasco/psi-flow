@@ -3,7 +3,7 @@ import { RefreshCcwDot } from "lucide-react";
 export function Logo({ subtitle = true }: { subtitle?: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="flex size-10 items-center justify-center rounded-2xl bg-brand text-peach shadow-brand">
+      <span className="flex size-10 items-center justify-center rounded-lg bg-brand text-peach">
         <RefreshCcwDot aria-hidden className="size-5" />
       </span>
       <span>

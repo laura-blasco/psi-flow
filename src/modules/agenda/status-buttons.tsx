@@ -11,7 +11,7 @@ import { setAppointmentPaid, setAppointmentStatus } from "./actions";
 import type { AppointmentStatus } from "./status";
 
 const chip =
-  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-all disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-all disabled:opacity-60";
 
 function Chip({ active, label, children }: { active: boolean; label: string; children: React.ReactNode }) {
   const { pending } = useFormStatus();

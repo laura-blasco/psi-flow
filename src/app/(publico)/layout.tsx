@@ -10,7 +10,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       <SoftBackdrop />
 
       <div className="mx-auto flex min-h-dvh w-full max-w-5xl items-center px-5 py-8 sm:py-10 lg:px-8">
-        <div className="mx-auto grid w-full max-w-md gap-6 lg:max-w-none lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:gap-y-8 lg:rounded-[2rem] lg:border lg:border-hairline lg:bg-surface/55 lg:p-12 lg:shadow-float lg:backdrop-blur-md">
+        <div className="mx-auto grid w-full max-w-md gap-6 lg:max-w-none lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:gap-y-8 lg:rounded-xl lg:border lg:border-hairline lg:bg-surface/55 lg:p-12 lg:shadow-float lg:backdrop-blur-md">
           <Logo />
 
           <div className="flex flex-col items-center lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:justify-center lg:gap-4">

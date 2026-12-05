@@ -17,7 +17,7 @@ function Botao({ conferido }: { conferido: boolean }) {
       aria-pressed={conferido}
       aria-label={conferido ? "Conferido. Tocar para desfazer" : "Marcar como conferido no extrato"}
       className={cn(
-        "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-all disabled:opacity-60",
+        "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-all disabled:opacity-60",
         conferido
           ? "bg-positive-soft text-positive ring-1 ring-positive/30 ring-inset"
           : "bg-surface-raised text-ink-muted ring-1 ring-line ring-inset hover:text-brand hover:ring-brand/30",

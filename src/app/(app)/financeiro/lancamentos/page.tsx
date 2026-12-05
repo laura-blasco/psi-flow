@@ -81,7 +81,11 @@ export default async function LancamentosPage({ searchParams }: PageProps<"/fina
           </h2>
           <NavegacaoDoMes mes={mes} atual={atual} base="/financeiro/lancamentos" />
           <dl className="grid grid-cols-3 gap-2 text-sm">
-            <Total rotulo="Entradas" valor={formatBRL(totais.entradas)} className="text-positive" />
+            <Total
+              rotulo="Entradas"
+              valor={formatBRL(totais.entradas)}
+              className={totais.entradas === 0 ? "text-ink-muted" : "text-positive"}
+            />
             <Total rotulo="Saídas" valor={formatBRL(totais.saidas)} />
             <Total
               rotulo="Saldo"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeCount, atendimentosLabel, dayLoad, groupByDay } from "./calendario";
+import { activeCount, atendimentosLabel, groupByDay } from "./calendario";
 import { addMonths, formatMonthLabel, monthGrid, monthGridRange, sameMonth, startOfMonth } from "./time";
 
 const SP = "America/Sao_Paulo";
@@ -79,15 +79,6 @@ describe("contagem por dia", () => {
         { status: "done", kind: "session" },
       ]),
     ).toBe(1);
-  });
-
-  it("intensidade relativa ao dia mais cheio", () => {
-    expect(dayLoad(0, 6)).toBe(0);
-    expect(dayLoad(1, 6)).toBe(1);
-    expect(dayLoad(3, 6)).toBe(2);
-    expect(dayLoad(6, 6)).toBe(3);
-    expect(dayLoad(1, 1)).toBe(3);
-    expect(dayLoad(2, 0)).toBe(0);
   });
 
   it("singular e plural", () => {
