@@ -3,6 +3,80 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      appointment_calendar_events: {
+        Row: {
+          appointment_id: string | null;
+          attempts: number;
+          connection_id: string;
+          created_at: string;
+          etag: string | null;
+          external_event_id: string | null;
+          id: string;
+          last_error: string | null;
+          next_attempt_at: string;
+          pending: boolean;
+          revision: number;
+          synced_at: string | null;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          appointment_id?: string | null;
+          attempts?: number;
+          connection_id: string;
+          created_at?: string;
+          etag?: string | null;
+          external_event_id?: string | null;
+          id?: string;
+          last_error?: string | null;
+          next_attempt_at?: string;
+          pending?: boolean;
+          revision?: number;
+          synced_at?: string | null;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          appointment_id?: string | null;
+          attempts?: number;
+          connection_id?: string;
+          created_at?: string;
+          etag?: string | null;
+          external_event_id?: string | null;
+          id?: string;
+          last_error?: string | null;
+          next_attempt_at?: string;
+          pending?: boolean;
+          revision?: number;
+          synced_at?: string | null;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointment_calendar_events_workspace_id_appointment_id_fkey";
+            columns: ["workspace_id", "appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "appointments";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_calendar_events_workspace_id_connection_id_fkey";
+            columns: ["workspace_id", "connection_id"];
+            isOneToOne: false;
+            referencedRelation: "calendar_connections";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_calendar_events_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       appointment_series: {
         Row: {
           created_at: string;
@@ -188,6 +262,78 @@ export type Database = {
           workspace_id?: string | null;
         };
         Relationships: [];
+      };
+      calendar_connections: {
+        Row: {
+          access_token_encrypted: string | null;
+          access_token_expires_at: string | null;
+          account_email: string | null;
+          busy_enabled: boolean;
+          created_at: string;
+          external_calendar_id: string | null;
+          granted_scopes: string[];
+          id: string;
+          last_error: string | null;
+          last_synced_at: string | null;
+          provider: Database["public"]["Enums"]["calendar_provider"];
+          push_enabled: boolean;
+          refresh_token_encrypted: string;
+          status: Database["public"]["Enums"]["calendar_connection_status"];
+          title_mode: Database["public"]["Enums"]["calendar_title_mode"];
+          updated_at: string;
+          user_id: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          access_token_encrypted?: string | null;
+          access_token_expires_at?: string | null;
+          account_email?: string | null;
+          busy_enabled?: boolean;
+          created_at?: string;
+          external_calendar_id?: string | null;
+          granted_scopes?: string[];
+          id?: string;
+          last_error?: string | null;
+          last_synced_at?: string | null;
+          provider: Database["public"]["Enums"]["calendar_provider"];
+          push_enabled?: boolean;
+          refresh_token_encrypted: string;
+          status?: Database["public"]["Enums"]["calendar_connection_status"];
+          title_mode?: Database["public"]["Enums"]["calendar_title_mode"];
+          updated_at?: string;
+          user_id: string;
+          workspace_id: string;
+        };
+        Update: {
+          access_token_encrypted?: string | null;
+          access_token_expires_at?: string | null;
+          account_email?: string | null;
+          busy_enabled?: boolean;
+          created_at?: string;
+          external_calendar_id?: string | null;
+          granted_scopes?: string[];
+          id?: string;
+          last_error?: string | null;
+          last_synced_at?: string | null;
+          provider?: Database["public"]["Enums"]["calendar_provider"];
+          push_enabled?: boolean;
+          refresh_token_encrypted?: string;
+          status?: Database["public"]["Enums"]["calendar_connection_status"];
+          title_mode?: Database["public"]["Enums"]["calendar_title_mode"];
+          updated_at?: string;
+          user_id?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "calendar_connections_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       channels: {
         Row: {
@@ -618,6 +764,9 @@ export type Database = {
     Enums: {
       appointment_modality: "in_person" | "online";
       appointment_status: "scheduled" | "done" | "no_show" | "cancelled";
+      calendar_connection_status: "active" | "needs_reconnect";
+      calendar_provider: "google" | "microsoft";
+      calendar_title_mode: "generic" | "initials";
       channel_kind: "private" | "platform" | "insurance";
       cost_kind: "fixed" | "variable";
       cost_recurrence: "monthly" | "yearly";
@@ -733,6 +882,9 @@ export const Constants = {
     Enums: {
       appointment_modality: ["in_person", "online"],
       appointment_status: ["scheduled", "done", "no_show", "cancelled"],
+      calendar_connection_status: ["active", "needs_reconnect"],
+      calendar_provider: ["google", "microsoft"],
+      calendar_title_mode: ["generic", "initials"],
       channel_kind: ["private", "platform", "insurance"],
       cost_kind: ["fixed", "variable"],
       cost_recurrence: ["monthly", "yearly"],
