@@ -5,7 +5,13 @@ import { limitesDoMes } from "@/modules/financeiro/mes";
 
 import { camposIniciais, lerCampos, servicoInicial, type CamposPlanejamento, type ServicoParaPlanejar } from "./campos";
 import { mesDeQuitacao, mesesParaPagar, planejar, type EntradaPlanejamento } from "./planejamento";
-import { servicosParaPlanejar, type AtendimentoDoServico, type ServicoDoCadastro } from "./servicos";
+import {
+  semSublocacao,
+  servicosComMedias,
+  servicosParaPlanejar,
+  type AtendimentoDoServico,
+  type ServicoDoCadastro,
+} from "./servicos";
 
 /** Maria compra testes de R$ 4.500 para a avaliação, que vende 4 vezes por mês a R$ 2.000. */
 const base: EntradaPlanejamento = {
@@ -241,5 +247,20 @@ describe("serviços para planejar", () => {
     );
     expect(lista[0]).toMatchObject({ volumeNoPeriodo: 4, mesesNoPeriodo: 2, volumeDoMes: 2 });
     expect(lista[2]).toMatchObject({ volumeNoPeriodo: 1, volumeDoMes: 1 });
+  });
+
+  it("para o simulador: inclui a sublocação, com tipo, duração e encontros do pacote", () => {
+    const lista = servicosComMedias(
+      cadastro.map((s) => (s.id === "s3" ? { ...s, package_sessions: 6 } : s)),
+      [at("s4", "done", { price_cents: 5000 })],
+      [],
+      meses,
+    );
+    expect(lista.map((s) => s.id)).toEqual(["s1", "s2", "s3", "s4"]);
+    expect(lista[2]).toMatchObject({ tipo: "session", encontrosPorUnidade: 6, duracaoMin: 60 });
+    expect(lista[3]).toMatchObject({ tipo: "room_rental", volumeDoMes: 1, encontrosPorUnidade: 1 });
+    // O planejador continua sem a sublocação e sem os campos extras.
+    expect(semSublocacao(lista).map((s) => s.id)).toEqual(["s1", "s2", "s3"]);
+    expect(semSublocacao(lista)[0]).not.toHaveProperty("tipo");
   });
 });

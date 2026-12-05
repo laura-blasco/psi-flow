@@ -13,16 +13,21 @@ import {
 } from "@/modules/financeiro/dados";
 import { entradasDoMes } from "@/modules/financeiro/entradas";
 import { saidasDoMes } from "@/modules/financeiro/lancamentos";
-import { limitesDoMes, mesAtual } from "@/modules/financeiro/mes";
-import { camposComCustos } from "@/modules/precificacao/campos";
+import { limitesDoMes, mesAtual, somarMeses } from "@/modules/financeiro/mes";
+import { carregarServicosComMedias } from "@/modules/planejamento/dados";
+import { CAMPOS_INICIAIS, camposComCustos, camposComServicos } from "@/modules/precificacao/campos";
 import { SimuladorForm } from "@/modules/precificacao/simulador-form";
 
 export const metadata: Metadata = { title: "Simulador de hora clínica" };
 
 export default async function Page() {
   const { supabase, workspace } = await requireWorkspace();
-  const limites = limitesDoMes(mesAtual(workspace.timezone), workspace.timezone);
-  const [previstos, sugestoes, atendimentos, pacotes, lancamentos] = await Promise.all([
+  const mes = mesAtual(workspace.timezone);
+  const limites = limitesDoMes(mes, workspace.timezone);
+  // Serviços com a média dos últimos 3 meses (mesma conta do planejador de investimentos).
+  const tresMeses = [-2, -1, 0].map((d) => limitesDoMes(somarMeses(mes, d), workspace.timezone));
+  const [servicos, previstos, sugestoes, atendimentos, pacotes, lancamentos] = await Promise.all([
+    carregarServicosComMedias(supabase, tresMeses),
     carregarCustosPrevistos(supabase),
     carregarSugestoesDoSimulador(supabase),
     carregarEntradasDoMes(supabase, limites),
@@ -40,11 +45,18 @@ export default async function Page() {
   if (saidas.total > 0) {
     linhas.push({ rotulo: "Saídas avulsas deste mês", valorMensal: saidas.total, origem: { tipo: "manual" } });
   }
+  // Com sublocação entre os serviços, ela sai das "outras entradas" para não contar duas vezes.
+  const sublocacaoNosServicos = camposComServicos(CAMPOS_INICIAIS, servicos).outros.some(
+    (o) => o.tipo === "sublocacao",
+  );
+  const sublocacaoDoMes = sublocacaoNosServicos ? 0 : porOrigem.sublocacao;
+  const iniciais = camposComServicos(camposComCustos(linhas, cents(sublocacaoDoMes + porOrigem.avulsos)), servicos);
   return (
     <SimuladorForm
-      iniciais={camposComCustos(linhas, cents(porOrigem.sublocacao + porOrigem.avulsos))}
+      iniciais={iniciais}
       custosDoCadastro={linhas.length > 0}
-      sugestoes={{ ...sugestoes, sublocacaoDoMes: porOrigem.sublocacao, avulsasDoMes: porOrigem.avulsos }}
+      servicos={servicos}
+      sugestoes={{ ...sugestoes, sublocacaoDoMes, avulsasDoMes: porOrigem.avulsos }}
     />
   );
 }
