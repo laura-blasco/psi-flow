@@ -1,8 +1,9 @@
-import { Building2, ChevronRight, HandCoins, Stethoscope } from "lucide-react";
+import { Building2, CalendarSync, ChevronRight, HandCoins, Stethoscope } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { requireWorkspace } from "@/lib/auth/current-workspace";
+import { calendarEnv } from "@/lib/env-server";
 import { formatBRL } from "@/lib/format/money";
 import { totalMonthlyCents } from "@/modules/consultorios/costs";
 import { Card } from "@/ui/card";
@@ -11,12 +12,18 @@ import { PageHeader } from "@/ui/page-header";
 export const metadata: Metadata = { title: "Ajustes" };
 
 export default async function AjustesPage() {
-  const { supabase } = await requireWorkspace();
-  const [offices, costs, services, channels] = await Promise.all([
+  const { user, supabase } = await requireWorkspace();
+  const [offices, costs, services, channels, calendar] = await Promise.all([
     supabase.from("offices").select("id", { count: "exact", head: true }).is("archived_at", null),
     supabase.from("costs").select("amount_cents, recurrence").is("archived_at", null),
     supabase.from("services").select("id", { count: "exact", head: true }).is("archived_at", null),
     supabase.from("channels").select("id", { count: "exact", head: true }).is("archived_at", null),
+    supabase
+      .from("calendar_connections")
+      .select("status")
+      .eq("user_id", user.id)
+      .eq("provider", "google")
+      .maybeSingle(),
   ]);
 
   const monthly = totalMonthlyCents(costs.data ?? []);
@@ -38,6 +45,18 @@ export default async function AjustesPage() {
       icon: HandCoins,
       title: "Canais de atendimento",
       detail: `${channels.count ?? 0} canal(is): particular, plataformas e planos`,
+    },
+    {
+      href: "/ajustes/agenda-google",
+      icon: CalendarSync,
+      title: "Google Agenda",
+      detail: !calendarEnv().ok
+        ? "Em breve"
+        : !calendar.data
+          ? "Não conectado"
+          : calendar.data.status === "active"
+            ? "Conectado"
+            : "Precisa reconectar",
     },
   ];
 
