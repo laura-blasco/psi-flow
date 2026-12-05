@@ -4,12 +4,14 @@ import { cents } from "@/lib/format/money";
 
 import {
   calcularCapacidade,
+  calcularOutrosServicos,
   entradaSimuladorSchema,
   precoParaAlvo,
   rendaMensal,
   sessoesParaAlvo,
   simular,
   somarCustos,
+  unidadesPorMes,
   type EntradaSimulador,
 } from "./simulador";
 
@@ -216,5 +218,102 @@ describe("sublocação abate os custos", () => {
     expect(r.custosACobrir).toBe(0);
     expect(r.precoEquilibrio).toBe(0);
     expect(r.precoMinimo).toBeLessThan(ok(base).precoMinimo);
+  });
+});
+
+describe("vários serviços", () => {
+  const avaliacao = {
+    nome: "Avaliação neuropsicológica",
+    tipo: "pacote" as const,
+    valorUnidade: cents(240000),
+    unidadesMes: 2,
+    encontrosPorUnidade: 5,
+    duracaoMin: 60,
+    taxasBp: 0,
+  };
+  const sala = {
+    nome: "Sublocação da sala",
+    tipo: "sublocacao" as const,
+    valorUnidade: cents(5000),
+    unidadesMes: 10,
+    encontrosPorUnidade: 1,
+    duracaoMin: 60,
+    taxasBp: 0,
+  };
+
+  it("converte quantidade por semana em quantidade por mês", () => {
+    expect(unidadesPorMes(4, "semana", 46)).toBe(15);
+    expect(unidadesPorMes(4, "mes", 46)).toBe(4);
+  });
+
+  it("calcula o líquido e o tempo de agenda de cada serviço", () => {
+    const o = calcularOutrosServicos([avaliacao], { impostoBp: 600, custoPorSessao: cents(3000), intervaloMin: 10 });
+    expect(o.itens[0]).toMatchObject({
+      faturamento: 480000,
+      imposto: 28800,
+      encontrosMes: 10,
+      custoEncontros: 30000,
+      liquido: 421200,
+      minutosMes: 700,
+    });
+  });
+
+  it("os encontros dos outros serviços tiram horários do principal e o líquido abate a meta", () => {
+    const r = ok({ ...base, nomePrincipal: "Psicoterapia", outrosServicos: [avaliacao] });
+    // 700 min de avaliação = 12 horários de 60 min; sobram 148, com 80% de ocupação = 118 pagas.
+    expect(r.capacidade.horariosOutrosServicos).toBe(12);
+    expect(r.capacidade.sessoesRealizadasMes).toBe(118);
+    expect(r.outrosServicos?.liquido).toBe(451200);
+    expect(r.precoMinimo).toBe(precoParaAlvo(cents(160000 + 800000 - 451200), 118, cents(0), 600));
+    expect(r.nomePrincipal).toBe("Psicoterapia");
+    expect(r.agenda).toMatchObject({ minutosNaAgenda: 9600, minutosOutrosServicos: 700, minutosFaltando: 0 });
+    // O preço do principal cai em relação a fazer só psicoterapia.
+    expect(r.precoMinimo).toBeLessThan(ok(base).precoMinimo);
+  });
+
+  it("sublocação entra no dinheiro mas não usa a agenda", () => {
+    const r = ok({ ...base, outrosServicos: [sala] });
+    expect(r.capacidade.horariosOutrosServicos).toBe(0);
+    expect(r.capacidade.sessoesRealizadasMes).toBe(128);
+    expect(r.outrosServicos?.itens[0]).toMatchObject({ encontrosMes: 0, minutosMes: 0, liquido: 47000 });
+  });
+
+  it("sessões previstas do principal: a conta usa só elas", () => {
+    const r = ok({ ...base, sessoesPrevistasSemana: 20 });
+    // 20 por semana × 48 semanas ÷ 12 = 80 marcadas; 80% pagas = 64.
+    expect(r.agenda.previstasMes).toBe(80);
+    expect(r.capacidade.sessoesRealizadasMes).toBe(64);
+    expect(r.agenda.minutosLivres).toBe(80 * 60);
+    expect(r.agenda.minutosFaltando).toBe(0);
+  });
+
+  it("deixa evidente quando as previstas não cabem com os outros serviços, e mostra o que cabe", () => {
+    const r = ok({ ...base, sessoesPrevistasSemana: 45, outrosServicos: [avaliacao] });
+    // Pedido: 700 min + 180 sessões × 60 = 11.500 min; a agenda tem 9.600.
+    expect(r.agenda.minutosFaltando).toBe(1900);
+    expect(r.agenda.horariosLivresParaPrincipal).toBe(148);
+    expect(r.agenda.maxPrevistasSemana).toBe(37);
+    expect(r.agenda.cabe).toEqual([{ nome: avaliacao.nome, unidadesMes: 2, maxUnidades: 0 }]);
+    // Calcula com as que cabem.
+    expect(r.capacidade.sessoesRealizadasMes).toBe(118);
+  });
+
+  it("quando os outros serviços tomam a agenda toda, avisa com quanto falta", () => {
+    const r = simular({ ...base, outrosServicos: [{ ...avaliacao, unidadesMes: 30 }] });
+    expect(r.ok).toBe(false);
+    if (r.ok || r.erro.tipo !== "sem-horario-para-principal") throw new Error("esperava falta de horário");
+    expect(r.erro.agenda.minutosFaltando).toBe(30 * 5 * 70 - 9600);
+    expect(r.erro.agenda.cabe[0]?.maxUnidades).toBe(Math.floor(9600 / 350));
+  });
+
+  it("com preço de hoje, a renda do plano inclui os outros serviços", () => {
+    const sem = ok({ ...base, precoAtual: cents(15000) });
+    const com = ok({ ...base, precoAtual: cents(15000), outrosServicos: [sala] });
+    expect(com.precoAtual!.rendaNaOcupacao - sem.precoAtual!.rendaNaOcupacao).toBe(47000);
+  });
+
+  it("o schema recusa serviço com taxa que, somada ao imposto, chega a 100%", () => {
+    const r = entradaSimuladorSchema.safeParse({ ...base, outrosServicos: [{ ...avaliacao, taxasBp: 9400 }] });
+    expect(r.success).toBe(false);
   });
 });

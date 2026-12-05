@@ -1,7 +1,46 @@
 import { cents, centsToInput, parseBRL, type Cents } from "@/lib/format/money";
-import { parsePercentToBps } from "@/lib/format/percent";
+import { BPS_100, bpsToInput, parsePercentToBps } from "@/lib/format/percent";
 
-import { entradaSimuladorSchema, type CustoFixo, type EntradaSimulador } from "./simulador";
+import {
+  entradaSimuladorSchema,
+  unidadesPorMes,
+  type CustoFixo,
+  type EntradaSimulador,
+  type OutroServico,
+  type TipoOutroServico,
+} from "./simulador";
+
+/** Um outro serviço como digitado na tela. */
+export type CampoOutroServico = {
+  id: string;
+  nome: string;
+  tipo: TipoOutroServico;
+  valor: string;
+  quantidade: string;
+  periodo: "mes" | "semana";
+  duracao: string;
+  encontros: string;
+  taxa: string;
+  /** Id do serviço do cadastro que serviu de ponto de partida. */
+  servicoId?: string;
+};
+
+/**
+ * Um serviço do cadastro, com a média dos últimos meses, para preencher a tela.
+ * Mesmo formato que o módulo de planejamento calcula (a página faz a ponte).
+ */
+export type ServicoDoSimulador = {
+  id: string;
+  nome: string;
+  tipo: "session" | "room_rental";
+  unidade: "atendimento" | "pacote";
+  /** Valor de um atendimento (o por hora já vem multiplicado pela duração) ou do pacote. */
+  precoUnidade: number;
+  volumeDoMes: number;
+  taxaMediaBp: number;
+  duracaoMin: number;
+  encontrosPorUnidade: number;
+};
 
 /** O que a pessoa digita na tela, sempre como texto. */
 export type CamposSimulador = {
@@ -20,9 +59,18 @@ export type CamposSimulador = {
   precoAtual: string;
   /** Sublocação e outras entradas fixas por mês (abatem os custos). */
   outrasEntradas: string;
+  /** Nome do serviço principal (o que ocupa o resto da agenda). */
+  servicoPrincipal: string;
+  /** Sessões do principal por semana que pretende marcar (vazio = todo o resto da agenda). */
+  sessoesPrevistas: string;
+  outros: CampoOutroServico[];
 };
 
-export type ErrosCampos = Partial<Record<keyof CamposSimulador | `custo-${string}`, string>>;
+type CampoDoOutro = "valor" | "quantidade" | "duracao" | "encontros" | "taxa";
+
+export type ErrosCampos = Partial<
+  Record<keyof CamposSimulador | `custo-${string}` | `outro-${string}-${CampoDoOutro}`, string>
+>;
 
 export const CAMPOS_INICIAIS: CamposSimulador = {
   custos: [
@@ -42,7 +90,79 @@ export const CAMPOS_INICIAIS: CamposSimulador = {
   ocupacao: "75",
   precoAtual: "",
   outrasEntradas: "",
+  servicoPrincipal: "Psicoterapia",
+  sessoesPrevistas: "",
+  outros: [],
 };
+
+/** Tipo na tela a partir do cadastro: sublocação, pacote ou atendimento. */
+function tipoDoServico(s: ServicoDoSimulador): TipoOutroServico {
+  if (s.tipo === "room_rental") return "sublocacao";
+  return s.unidade === "pacote" ? "pacote" : "atendimento";
+}
+
+/** Linha de outro serviço preenchida com o cadastro; `quantidade` é a média do mês. */
+export function outroDoServico(s: ServicoDoSimulador, id: string, quantidade = s.volumeDoMes): CampoOutroServico {
+  return {
+    id,
+    nome: s.nome,
+    tipo: tipoDoServico(s),
+    valor: centsToInput(cents(s.precoUnidade)),
+    quantidade: String(quantidade),
+    periodo: "mes",
+    duracao: String(s.duracaoMin),
+    encontros: String(s.encontrosPorUnidade),
+    taxa: bpsToInput(Math.min(s.taxaMediaBp, BPS_100 - 1)),
+    servicoId: s.id,
+  };
+}
+
+/** Linhas sem nome, valor e quantidade são ignoradas. */
+export function outroPreenchido(o: CampoOutroServico): boolean {
+  return o.nome.trim() !== "" || o.valor.trim() !== "" || o.quantidade.trim() !== "";
+}
+
+/** Linha em branco para um serviço novo, só na simulação. */
+export function outroEmBranco(id: string): CampoOutroServico {
+  return {
+    id,
+    nome: "",
+    tipo: "atendimento",
+    valor: "",
+    quantidade: "",
+    periodo: "mes",
+    duracao: "50",
+    encontros: "1",
+    taxa: "0",
+  };
+}
+
+/** O principal: o atendimento avulso (por sessão ou por hora) mais feito; empate, o mais caro. */
+export function servicoPrincipalDoCadastro(servicos: readonly ServicoDoSimulador[]): ServicoDoSimulador | undefined {
+  return servicos
+    .filter((s) => s.tipo === "session" && s.unidade === "atendimento")
+    .sort((a, b) => b.volumeDoMes - a.volumeDoMes || b.precoUnidade - a.precoUnidade)[0];
+}
+
+/**
+ * Campos com os serviços do cadastro: o principal preenche nome, duração e preço de hoje;
+ * os outros que tiveram movimento nos últimos meses entram com a média por mês.
+ * Sem serviços cadastrados, nada muda.
+ */
+export function camposComServicos(c: CamposSimulador, servicos: readonly ServicoDoSimulador[]): CamposSimulador {
+  const principal = servicoPrincipalDoCadastro(servicos);
+  const outros = servicos
+    .filter((s) => s.id !== principal?.id && s.volumeDoMes > 0)
+    .map((s) => outroDoServico(s, `servico-${s.id}`));
+  if (!principal) return { ...c, outros };
+  return {
+    ...c,
+    servicoPrincipal: principal.nome,
+    duracaoSessao: String(principal.duracaoMin),
+    precoAtual: principal.precoUnidade > 0 ? centsToInput(cents(principal.precoUnidade)) : c.precoAtual,
+    outros,
+  };
+}
 
 /**
  * Campos iniciais com os custos reais do cadastro no lugar do exemplo.
@@ -109,7 +229,40 @@ export function lerCampos(
   const outrasEntradas = dinheiro(c.outrasEntradas, cents(0));
   if (outrasEntradas === null) erros.outrasEntradas = "Valor inválido. Ex.: 800,00";
 
-  const bruta = {
+  const semanasPorAno = inteiro(c.semanasPorAno) ?? 0;
+  const outrosServicos: OutroServico[] = c.outros.filter(outroPreenchido).map((o) => {
+    const chave = (campo: CampoDoOutro) => `outro-${o.id}-${campo}` as const;
+    const sublocacao = o.tipo === "sublocacao";
+    const taxasBp = parsePercentToBps(o.taxa || "0");
+    if (taxasBp !== null && taxasBp >= BPS_100) erros[chave("taxa")] = "Abaixo de 100%.";
+    const duracao = sublocacao ? 0 : inteiro(o.duracao);
+    if (duracao !== null && !sublocacao && (duracao < 10 || duracao > 600)) {
+      erros[chave("duracao")] = "Entre 10 e 600 minutos.";
+    }
+    const encontros = o.tipo === "pacote" ? inteiro(o.encontros) : 1;
+    if (encontros !== null && encontros < 1) erros[chave("encontros")] = "Ao menos 1.";
+    return {
+      nome: o.nome.trim() || "Serviço sem nome",
+      tipo: o.tipo,
+      valorUnidade: exigir(chave("valor"), dinheiro(o.valor, cents(0)), "Valor inválido. Ex.: 2.400,00"),
+      unidadesMes: unidadesPorMes(
+        exigir(chave("quantidade"), inteiro(o.quantidade || "0"), "Use um número inteiro.") ?? 0,
+        o.periodo,
+        semanasPorAno,
+      ),
+      encontrosPorUnidade: exigir(chave("encontros"), encontros, "Use um número inteiro.") ?? 1,
+      duracaoMin: exigir(chave("duracao"), duracao, "Minutos, ex.: 50") ?? 0,
+      taxasBp: exigir(chave("taxa"), taxasBp, "Percentual inválido. Ex.: 2,9") ?? 0,
+    };
+  });
+  const principal = c.servicoPrincipal.trim().slice(0, 80);
+  const previstas = c.sessoesPrevistas.trim() === "" ? undefined : inteiro(c.sessoesPrevistas);
+  if (previstas === null) erros.sessoesPrevistas = "Use um número inteiro.";
+
+  const bruta: EntradaSimulador = {
+    ...(principal ? { nomePrincipal: principal } : {}),
+    ...(previstas ? { sessoesPrevistasSemana: previstas } : {}),
+    ...(outrosServicos.length > 0 ? { outrosServicos } : {}),
     custosFixos,
     metaRendaMensal: exigir("meta", dinheiro(c.meta, cents(0)), "Valor inválido. Ex.: 6.000,00"),
     impostoBp: exigir("imposto", parsePercentToBps(c.imposto || "0"), "Percentual inválido. Ex.: 6 ou 6,5"),
@@ -138,10 +291,16 @@ export function lerCampos(
       intervaloMin: "intervalo",
       ocupacaoBp: "ocupacao",
       outrasEntradasMensais: "outrasEntradas",
+      sessoesPrevistasSemana: "sessoesPrevistas",
     };
     for (const issue of r.error.issues) {
       const chave = String(issue.path[0] ?? "");
-      const campo = chave === "custosFixos" ? "custos" : (mapa[chave] ?? (chave as keyof CamposSimulador));
+      const campo =
+        chave === "custosFixos"
+          ? "custos"
+          : chave === "outrosServicos"
+            ? "outros"
+            : (mapa[chave] ?? (chave as keyof CamposSimulador));
       erros[campo] ??= issue.message;
     }
     return { ok: false, erros };

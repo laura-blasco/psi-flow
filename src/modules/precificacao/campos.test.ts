@@ -2,7 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import { cents } from "@/lib/format/money";
 
-import { CAMPOS_INICIAIS, camposComCustos, lerCampos, parseHoras, type CamposSimulador } from "./campos";
+import {
+  CAMPOS_INICIAIS,
+  camposComCustos,
+  camposComServicos,
+  lerCampos,
+  outroDoServico,
+  outroEmBranco,
+  parseHoras,
+  type CamposSimulador,
+  type ServicoDoSimulador,
+} from "./campos";
 
 const ler = (patch: Partial<CamposSimulador>) => lerCampos({ ...CAMPOS_INICIAIS, ...patch });
 
@@ -94,5 +104,108 @@ describe("custos vindos do cadastro", () => {
       { rotulo: "Sala Centro", valorMensal: 150000, origem: { tipo: "consultorio", consultorioId: "c1" } },
       { rotulo: "Custos gerais", valorMensal: 30050, origem: { tipo: "gerais" } },
     ]);
+  });
+});
+
+describe("serviços na tela", () => {
+  const servicos: ServicoDoSimulador[] = [
+    {
+      id: "p",
+      nome: "Psicoterapia",
+      tipo: "session",
+      unidade: "atendimento",
+      precoUnidade: 20000,
+      volumeDoMes: 40,
+      taxaMediaBp: 0,
+      duracaoMin: 50,
+      encontrosPorUnidade: 1,
+    },
+    {
+      id: "a",
+      nome: "Avaliação",
+      tipo: "session",
+      unidade: "pacote",
+      precoUnidade: 240000,
+      volumeDoMes: 1,
+      taxaMediaBp: 350,
+      duracaoMin: 60,
+      encontrosPorUnidade: 6,
+    },
+    {
+      id: "s",
+      nome: "Sala",
+      tipo: "room_rental",
+      unidade: "atendimento",
+      precoUnidade: 5000,
+      volumeDoMes: 0,
+      taxaMediaBp: 0,
+      duracaoMin: 60,
+      encontrosPorUnidade: 1,
+    },
+  ];
+
+  it("o atendimento avulso mais feito vira o principal; os outros com movimento entram com a média", () => {
+    const c = camposComServicos(CAMPOS_INICIAIS, servicos);
+    expect(c.servicoPrincipal).toBe("Psicoterapia");
+    expect(c.duracaoSessao).toBe("50");
+    expect(c.precoAtual).toBe("200,00");
+    expect(c.outros).toHaveLength(1);
+    expect(c.outros[0]).toMatchObject({ nome: "Avaliação", tipo: "pacote", valor: "2.400,00", quantidade: "1" });
+    expect(c.outros[0]).toMatchObject({ encontros: "6", duracao: "60", taxa: "3,5", servicoId: "a" });
+  });
+
+  it("sem serviços cadastrados, mantém o exemplo", () => {
+    expect(camposComServicos(CAMPOS_INICIAIS, [])).toEqual(CAMPOS_INICIAIS);
+  });
+
+  it("sublocação do cadastro entra como sublocação", () => {
+    expect(outroDoServico(servicos[2]!, "x", 4)).toMatchObject({ tipo: "sublocacao", quantidade: "4" });
+  });
+
+  it("lê os outros serviços, convertendo semana em mês e ignorando linhas vazias", () => {
+    const r = ler({
+      semanasPorAno: "48",
+      sessoesPrevistas: "20",
+      outros: [
+        {
+          ...outroEmBranco("a"),
+          nome: "Avaliação",
+          tipo: "pacote",
+          valor: "2.400,00",
+          quantidade: "2",
+          encontros: "5",
+        },
+        { ...outroEmBranco("b"), nome: "Grupo", valor: "80", quantidade: "3", periodo: "semana" },
+        { ...outroEmBranco("c"), nome: "Sala", tipo: "sublocacao", quantidade: "4", duracao: "" },
+        outroEmBranco("vazio"),
+      ],
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.entrada.sessoesPrevistasSemana).toBe(20);
+    expect(r.entrada.outrosServicos).toHaveLength(3);
+    expect(r.entrada.outrosServicos?.[0]).toMatchObject({
+      valorUnidade: 240000,
+      unidadesMes: 2,
+      encontrosPorUnidade: 5,
+    });
+    expect(r.entrada.outrosServicos?.[1]).toMatchObject({ unidadesMes: 12, encontrosPorUnidade: 1 });
+    expect(r.entrada.outrosServicos?.[2]).toMatchObject({ tipo: "sublocacao", duracaoMin: 0 });
+  });
+
+  it("aponta o erro na linha e no campo certos", () => {
+    const r = ler({
+      outros: [{ ...outroEmBranco("a"), nome: "X", valor: "abc", quantidade: "2", duracao: "5", taxa: "100" }],
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.erros["outro-a-valor"]).toBeDefined();
+    expect(r.erros["outro-a-duracao"]).toBe("Entre 10 e 600 minutos.");
+    expect(r.erros["outro-a-taxa"]).toBe("Abaixo de 100%.");
+  });
+
+  it("sessões previstas inválidas apontam o campo", () => {
+    const r = ler({ sessoesPrevistas: "dez" });
+    expect(!r.ok && r.erros.sessoesPrevistas).toBe("Use um número inteiro.");
   });
 });

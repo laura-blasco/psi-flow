@@ -1,6 +1,17 @@
 "use client";
 
-import { CalendarRange, Pencil, Plus, Receipt, RotateCcw, Target, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import {
+  CalendarRange,
+  Layers,
+  Pencil,
+  Plus,
+  Receipt,
+  RotateCcw,
+  Target,
+  Trash2,
+  TriangleAlert,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -12,14 +23,76 @@ import { Card } from "@/ui/card";
 import { cn } from "@/ui/cn";
 import { Field } from "@/ui/field";
 import { PageHeader } from "@/ui/page-header";
+import { Segmented } from "@/ui/segmented";
+import { Select } from "@/ui/select";
 
 import { avisosDoSimulador } from "./avisos";
-import { CAMPOS_INICIAIS, lerCampos, type CamposSimulador, type ErrosCampos } from "./campos";
-import { simular, somarCustos, type EntradaSimulador, type ResultadoSimulador } from "./simulador";
+import {
+  CAMPOS_INICIAIS,
+  lerCampos,
+  outroDoServico,
+  outroEmBranco,
+  outroPreenchido,
+  servicoPrincipalDoCadastro,
+  type CampoOutroServico,
+  type CamposSimulador,
+  type ErrosCampos,
+  type ServicoDoSimulador,
+} from "./campos";
+import {
+  MAX_OUTROS_SERVICOS,
+  simular,
+  somarCustos,
+  type AgendaDoMes,
+  type EntradaSimulador,
+  type ErroSimulador,
+  type ResultadoOutroServico,
+  type ResultadoSimulador,
+  type TipoOutroServico,
+} from "./simulador";
 
 /** Mesmo limite do schema do módulo. */
 const MAX_CUSTOS = 50;
 const ID_ADICIONAR = "simulador-adicionar-custo";
+const ID_ADICIONAR_SERVICO = "simulador-adicionar-servico";
+
+const TIPOS: { value: TipoOutroServico; label: string }[] = [
+  { value: "atendimento", label: "Avulso" },
+  { value: "pacote", label: "Pacote" },
+  { value: "sublocacao", label: "Sublocação" },
+];
+
+const ROTULO_VALOR: Record<TipoOutroServico, string> = {
+  atendimento: "Valor do atendimento (R$)",
+  pacote: "Valor do pacote (R$)",
+  sublocacao: "Valor da locação (R$)",
+};
+
+const ROTULO_QUANTIDADE: Record<TipoOutroServico, string> = {
+  atendimento: "Atendimentos",
+  pacote: "Pacotes vendidos",
+  sublocacao: "Locações",
+};
+
+const PERIODOS = [
+  { value: "mes", label: "mês" },
+  { value: "semana", label: "semana" },
+];
+
+function horas(minutos: number): string {
+  if (minutos < 60) return `${minutos} min`;
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, "0")}`;
+}
+
+/** "≈ 9 por mês · deixa R$ 1.230,00 · usa 7 h 30 da agenda". */
+function resumoDoOutro(r: ResultadoOutroServico): string {
+  const partes = [`${r.unidadesMes.toLocaleString("pt-BR")} por mês`];
+  partes.push(r.liquido < 0 ? `fica em − ${formatBRL(cents(-r.liquido))}` : `deixa ${formatBRL(r.liquido)}`);
+  if (r.minutosMes > 0) partes.push(`usa ${horas(r.minutosMes)} da agenda`);
+  return partes.join(" · ");
+}
 
 /** De onde veio o valor pré-preenchido em "outras entradas". */
 function dicaOutrasEntradas(s: SugestoesDoSimulador): string {
@@ -36,11 +109,14 @@ export function SimuladorForm({
   iniciais = CAMPOS_INICIAIS,
   custosDoCadastro = false,
   sugestoes = { custoPorSessao: [], taxas: [], sublocacaoDoMes: 0 },
+  servicos = [],
 }: {
   iniciais?: CamposSimulador;
   /** Os custos iniciais vieram do cadastro de consultórios (e não do exemplo). */
   custosDoCadastro?: boolean;
   sugestoes?: SugestoesDoSimulador;
+  /** Serviços do cadastro, com a média dos últimos meses, para adicionar à simulação. */
+  servicos?: ServicoDoSimulador[];
 }) {
   const [campos, setCampos] = useState<CamposSimulador>(iniciais);
   const novoId = useId();
@@ -84,6 +160,25 @@ export function SimuladorForm({
     focoPendente.current = vizinho ? `campo-custo-rotulo-${vizinho.id}` : ID_ADICIONAR;
   }
 
+  function alterarOutro<K extends keyof CampoOutroServico>(id: string, campo: K, valor: CampoOutroServico[K]) {
+    setCampos((c) => ({ ...c, outros: c.outros.map((o) => (o.id === id ? { ...o, [campo]: valor } : o)) }));
+  }
+
+  function adicionarOutro(servico?: ServicoDoSimulador) {
+    const id = `${novoId}-s${contador}`;
+    setContador((n) => n + 1);
+    const linha = servico ? outroDoServico(servico, id, Math.max(1, servico.volumeDoMes)) : outroEmBranco(id);
+    setCampos((c) => ({ ...c, outros: [...c.outros, linha] }));
+    focoPendente.current = servico ? `campo-outro-quantidade-${id}` : `campo-outro-nome-${id}`;
+  }
+
+  function removerOutro(id: string) {
+    const i = campos.outros.findIndex((o) => o.id === id);
+    const vizinho = campos.outros[i + 1] ?? campos.outros[i - 1];
+    setCampos((c) => ({ ...c, outros: c.outros.filter((o) => o.id !== id) }));
+    focoPendente.current = vizinho ? `campo-outro-nome-${vizinho.id}` : ID_ADICIONAR_SERVICO;
+  }
+
   function recomecar() {
     setCampos(iniciais);
   }
@@ -91,14 +186,29 @@ export function SimuladorForm({
   const preencher = (campo: "taxas" | "custoPorSessao", valor: string) => setCampos((c) => ({ ...c, [campo]: valor }));
 
   const limiteCustos = campos.custos.length >= MAX_CUSTOS;
+  const limiteOutros = campos.outros.length >= MAX_OUTROS_SERVICOS;
+  // Resultado de cada linha preenchida, na mesma ordem em que o simulador as recebe.
+  const preenchidos = campos.outros.filter(outroPreenchido);
+  const resultadoDoOutro = (o: CampoOutroServico) => resultado?.outrosServicos?.itens[preenchidos.indexOf(o)];
+  // Atalhos: serviços do cadastro que ainda não estão na simulação (o principal fica de fora).
+  const principalDoCadastro = servicoPrincipalDoCadastro(servicos);
+  const naSimulacao = new Set(campos.outros.map((o) => o.servicoId));
+  const paraAdicionar = servicos.filter((s) => s.id !== principalDoCadastro?.id && !naSimulacao.has(s.id));
+  const nomePrincipal = campos.servicoPrincipal.trim() || "sessão";
+  // Média semanal do principal do cadastro, para sugerir nas sessões previstas.
+  const semanas = Number(campos.semanasPorAno) || 46;
+  const mediaPrincipalSemana =
+    principalDoCadastro && principalDoCadastro.volumeDoMes > 0
+      ? Math.max(1, Math.round((principalDoCadastro.volumeDoMes * 12) / semanas))
+      : null;
 
   return (
     <div className="space-y-6 sm:space-y-8">
       <div className="space-y-1">
         <PageHeader title="Simulador de hora clínica" back={{ href: "/financeiro", label: "Financeiro" }} />
         <p className="max-w-prose text-sm text-ink-muted">
-          Descubra o menor preço por sessão que paga suas contas e chega na sua meta, e quantos atendimentos cabem na
-          sua agenda. Nada aqui é salvo: ajuste à vontade.
+          Comece pela meta e monte o plano: serviços, quantidades e agenda. A tela mostra o preço que leva até a meta, o
+          que cabe nas suas horas e o que falta. Nada aqui é salvo: ajuste à vontade.
         </p>
       </div>
 
@@ -108,7 +218,7 @@ export function SimuladorForm({
           href="#resultado"
           className="flex min-h-12 items-center justify-between rounded-2xl bg-brand px-4 py-2 text-on-brand shadow-float"
         >
-          <span className="text-xs font-semibold">Preço mínimo · ver detalhes</span>
+          <span className="min-w-0 truncate text-xs font-semibold">Preço mínimo · {nomePrincipal}</span>
           <span className="text-lg font-bold tabular-nums">
             {resultado ? formatBRL(resultado.precoMinimo) : leitura.ok ? "—" : "Confira os campos"}
           </span>
@@ -117,7 +227,164 @@ export function SimuladorForm({
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="space-y-6 lg:col-span-7">
-          <Secao icone={Receipt} titulo="Custos fixos do mês" id="sec-custos">
+          <Secao icone={Target} titulo="1. Sua meta" id="sec-meta">
+            <Field
+              label="Quanto quer ganhar por mês (R$)"
+              name="meta"
+              value={campos.meta}
+              onChange={set("meta")}
+              inputMode="decimal"
+              hint="Já livre de custos e impostos."
+              error={erros.meta}
+            />
+          </Secao>
+
+          <Secao icone={Layers} titulo="2. Seus serviços" id="sec-servicos">
+            <p className="text-sm text-ink-muted">
+              É do serviço principal o preço mínimo que calculamos. Some outros serviços, como avaliação, pacotes ou
+              sublocação, com o valor e quantos faz: eles ajudam na meta e usam horas da agenda.
+              {servicos.length > 0 ? " Trouxemos os do seu cadastro com a média dos últimos meses." : ""}
+            </p>
+            <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+              <Field
+                label="Serviço principal"
+                name="servicoPrincipal"
+                value={campos.servicoPrincipal}
+                onChange={set("servicoPrincipal")}
+                placeholder="Ex.: psicoterapia"
+                autoComplete="off"
+                maxLength={80}
+                error={erros.servicoPrincipal}
+              />
+              <Field
+                label="Sessão (min)"
+                name="duracaoSessao"
+                value={campos.duracaoSessao}
+                onChange={set("duracaoSessao")}
+                inputMode="numeric"
+                error={erros.duracaoSessao}
+              />
+            </div>
+            <Field
+              label={`Quanto cobra hoje por ${nomePrincipal.toLocaleLowerCase("pt-BR")} (R$)`}
+              name="precoAtual"
+              value={campos.precoAtual}
+              onChange={set("precoAtual")}
+              inputMode="decimal"
+              placeholder="Opcional"
+              hint="Para ver se o plano chega na meta com os preços de hoje."
+              error={erros.precoAtual}
+            />
+            <Field
+              label={`Sessões de ${nomePrincipal.toLocaleLowerCase("pt-BR")} por semana`}
+              name="sessoesPrevistas"
+              value={campos.sessoesPrevistas}
+              onChange={set("sessoesPrevistas")}
+              inputMode="numeric"
+              placeholder="Todo o resto da agenda"
+              hint="Quantas pretende marcar. Vazio: usa todo horário que sobrar."
+              error={erros.sessoesPrevistas}
+            />
+            {mediaPrincipalSemana !== null && campos.sessoesPrevistas.trim() !== String(mediaPrincipalSemana) && (
+              <Sugestoes
+                titulo="Nos últimos meses"
+                itens={[
+                  {
+                    rotulo: `a média: ${mediaPrincipalSemana} por semana`,
+                    aplicar: () => setCampos((c) => ({ ...c, sessoesPrevistas: String(mediaPrincipalSemana) })),
+                  },
+                ]}
+              />
+            )}
+
+            {campos.outros.length > 0 && (
+              <ul className="space-y-4" aria-label="Outros serviços">
+                {campos.outros.map((o, i) => (
+                  <OutroServicoItem
+                    key={o.id}
+                    item={o}
+                    numero={i + 2}
+                    erros={erros}
+                    resultado={resultadoDoOutro(o)}
+                    alterar={(campo, valor) => alterarOutro(o.id, campo, valor)}
+                    remover={() => removerOutro(o.id)}
+                  />
+                ))}
+              </ul>
+            )}
+            {erros.outros && <Erro>{erros.outros}</Erro>}
+            <Button
+              id={ID_ADICIONAR_SERVICO}
+              variant="soft"
+              onClick={() => adicionarOutro()}
+              disabled={limiteOutros}
+              aria-describedby={limiteOutros ? "simulador-limite-servicos" : undefined}
+            >
+              <Plus aria-hidden className="size-4" />
+              Adicionar serviço
+            </Button>
+            {limiteOutros ? (
+              <p id="simulador-limite-servicos" className="text-xs text-ink-muted">
+                Limite de {MAX_OUTROS_SERVICOS} serviços na simulação.
+              </p>
+            ) : (
+              <Sugestoes
+                titulo="Do seu cadastro"
+                verbo="Adicionar"
+                itens={paraAdicionar.map((s) => ({ rotulo: s.nome, aplicar: () => adicionarOutro(s) }))}
+              />
+            )}
+          </Secao>
+
+          <Secao icone={CalendarRange} titulo="3. Sua agenda" id="sec-agenda">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <Field
+                label="Dias por semana"
+                name="diasPorSemana"
+                value={campos.diasPorSemana}
+                onChange={set("diasPorSemana")}
+                inputMode="numeric"
+                error={erros.diasPorSemana}
+              />
+              <Field
+                label="Horas por dia"
+                name="horasPorDia"
+                value={campos.horasPorDia}
+                onChange={set("horasPorDia")}
+                inputMode="decimal"
+                hint="Ex.: 6 ou 6:30"
+                error={erros.horasPorDia}
+              />
+              <Field
+                label="Intervalo (min)"
+                name="intervalo"
+                value={campos.intervalo}
+                onChange={set("intervalo")}
+                inputMode="numeric"
+                error={erros.intervalo}
+              />
+              <Field
+                label="Semanas no ano"
+                name="semanasPorAno"
+                value={campos.semanasPorAno}
+                onChange={set("semanasPorAno")}
+                inputMode="numeric"
+                hint="Tire férias e feriados."
+                error={erros.semanasPorAno}
+              />
+              <Field
+                label="Ocupação (%)"
+                name="ocupacao"
+                value={campos.ocupacao}
+                onChange={set("ocupacao")}
+                inputMode="decimal"
+                hint="Horários que viram sessão paga."
+                error={erros.ocupacao}
+              />
+            </div>
+          </Secao>
+
+          <Secao icone={Receipt} titulo="4. Custos fixos do mês" id="sec-custos">
             {custosDoCadastro ? (
               <p className="text-sm text-ink-muted">
                 Já trouxemos os custos dos seus consultórios e os custos gerais, pelo peso de cada mês. Mude os valores
@@ -217,31 +484,7 @@ export function SimuladorForm({
             {erros.custos && <Erro>{erros.custos}</Erro>}
           </Secao>
 
-          <Secao icone={Target} titulo="Sua meta" id="sec-meta">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Quanto quer ganhar por mês (R$)"
-                name="meta"
-                value={campos.meta}
-                onChange={set("meta")}
-                inputMode="decimal"
-                hint="Já livre de custos e impostos."
-                error={erros.meta}
-              />
-              <Field
-                label="Quanto cobra hoje por sessão (R$)"
-                name="precoAtual"
-                value={campos.precoAtual}
-                onChange={set("precoAtual")}
-                inputMode="decimal"
-                placeholder="Opcional"
-                hint="Para comparar com o sugerido."
-                error={erros.precoAtual}
-              />
-            </div>
-          </Secao>
-
-          <Secao icone={Wallet} titulo="Impostos e taxas" id="sec-impostos">
+          <Secao icone={Wallet} titulo="5. Impostos e taxas" id="sec-impostos">
             <div className="grid gap-4 sm:grid-cols-3">
               <Field
                 label="Imposto (%)"
@@ -286,68 +529,12 @@ export function SimuladorForm({
               }))}
             />
           </Secao>
-
-          <Secao icone={CalendarRange} titulo="Sua agenda" id="sec-agenda">
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-              <Field
-                label="Dias por semana"
-                name="diasPorSemana"
-                value={campos.diasPorSemana}
-                onChange={set("diasPorSemana")}
-                inputMode="numeric"
-                error={erros.diasPorSemana}
-              />
-              <Field
-                label="Horas por dia"
-                name="horasPorDia"
-                value={campos.horasPorDia}
-                onChange={set("horasPorDia")}
-                inputMode="decimal"
-                hint="Ex.: 6 ou 6:30"
-                error={erros.horasPorDia}
-              />
-              <Field
-                label="Sessão (min)"
-                name="duracaoSessao"
-                value={campos.duracaoSessao}
-                onChange={set("duracaoSessao")}
-                inputMode="numeric"
-                error={erros.duracaoSessao}
-              />
-              <Field
-                label="Intervalo (min)"
-                name="intervalo"
-                value={campos.intervalo}
-                onChange={set("intervalo")}
-                inputMode="numeric"
-                error={erros.intervalo}
-              />
-              <Field
-                label="Semanas no ano"
-                name="semanasPorAno"
-                value={campos.semanasPorAno}
-                onChange={set("semanasPorAno")}
-                inputMode="numeric"
-                hint="Tire férias e feriados."
-                error={erros.semanasPorAno}
-              />
-              <Field
-                label="Ocupação (%)"
-                name="ocupacao"
-                value={campos.ocupacao}
-                onChange={set("ocupacao")}
-                inputMode="decimal"
-                hint="Horários que viram sessão paga."
-                error={erros.ocupacao}
-              />
-            </div>
-          </Secao>
         </div>
 
         <div className="lg:sticky lg:top-20 lg:col-span-5">
           <Resultado
             resultado={resultado}
-            agendaVazia={simulacao?.ok === false}
+            erro={simulacao && !simulacao.ok ? simulacao.erro : null}
             temErros={!leitura.ok}
             entrada={leitura.ok ? leitura.entrada : null}
             meta={leitura.ok ? leitura.entrada.metaRendaMensal : null}
@@ -391,7 +578,15 @@ function Secao({
 }
 
 /** Atalhos para preencher um campo com um valor do cadastro. */
-function Sugestoes({ titulo, itens }: { titulo: string; itens: { rotulo: string; aplicar: () => void }[] }) {
+function Sugestoes({
+  titulo,
+  itens,
+  verbo = "Usar",
+}: {
+  titulo: string;
+  itens: { rotulo: string; aplicar: () => void }[];
+  verbo?: string;
+}) {
   if (itens.length === 0) return null;
   return (
     <div className="space-y-2">
@@ -404,7 +599,7 @@ function Sugestoes({ titulo, itens }: { titulo: string; itens: { rotulo: string;
               onClick={s.aplicar}
               className="min-h-11 rounded-xl bg-surface-raised px-3 text-left text-sm text-brand ring-1 ring-line ring-inset hover:text-brand-strong hover:ring-brand/30"
             >
-              Usar {s.rotulo}
+              {verbo} {s.rotulo}
             </button>
           </li>
         ))}
@@ -419,13 +614,13 @@ function Erro({ children }: { children: ReactNode }) {
 
 function Resultado({
   resultado,
-  agendaVazia,
+  erro,
   temErros,
   meta,
   entrada,
 }: {
   resultado: ResultadoSimulador | null;
-  agendaVazia: boolean;
+  erro: ErroSimulador | null;
   temErros: boolean;
   meta: Cents | null;
   entrada: EntradaSimulador | null;
@@ -433,10 +628,14 @@ function Resultado({
   const avisos = resultado && entrada ? avisosDoSimulador(entrada, resultado) : [];
   // Só um resumo curto é anunciado a leitores de tela, não o cartão inteiro a cada tecla.
   const anuncio = resultado
-    ? `Preço mínimo por sessão: ${formatBRL(resultado.precoMinimo)}.`
+    ? `Preço mínimo por sessão: ${formatBRL(resultado.precoMinimo)}.${
+        resultado.agenda.minutosFaltando > 0 ? ` Faltam ${horas(resultado.agenda.minutosFaltando)} de agenda.` : ""
+      }`
     : temErros
       ? "Há campos para corrigir."
-      : "";
+      : erro
+        ? "O plano não cabe na agenda."
+        : "";
   return (
     <Card id="resultado" className="scroll-mt-32 space-y-6">
       <h2 className="sr-only">Resultado</h2>
@@ -444,8 +643,18 @@ function Resultado({
         {anuncio}
       </p>
       {temErros && <Erro>Corrija os campos destacados para ver o resultado.</Erro>}
-      {agendaVazia && (
+      {erro?.tipo === "agenda-vazia" && (
         <Erro>Com essa agenda e ocupação não sobra nenhuma sessão no mês. Aumente horas ou ocupação.</Erro>
+      )}
+      {erro?.tipo === "sem-horario-para-principal" && (
+        <>
+          <Erro>
+            Os outros serviços ocupam toda a agenda e não sobra horário para{" "}
+            {entrada?.nomePrincipal?.toLocaleLowerCase("pt-BR") ?? "o serviço principal"}. Diminua as quantidades ou
+            aumente as horas.
+          </Erro>
+          <AgendaDoMesBloco agenda={erro.agenda} nomePrincipal={entrada?.nomePrincipal ?? "Sessão"} />
+        </>
       )}
       {avisos.length > 0 && (
         <ul aria-label="Confira" className="space-y-2">
@@ -471,16 +680,19 @@ function Conteudo({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
     { rotulo: "Taxas", valor: c.taxas, cor: "bg-ink-muted/50", fill: "fill-ink-muted/50" },
     { rotulo: "Custo da sessão", valor: c.custoPorSessao, cor: "bg-line", fill: "fill-line" },
   ].filter((p) => p.valor > 0);
+  const nome = r.nomePrincipal.toLocaleLowerCase("pt-BR");
+  const n = r.capacidade.sessoesRealizadasMes;
 
   return (
     <>
       <div className="space-y-1">
-        <p className="text-sm font-semibold text-ink-muted">Preço mínimo por sessão</p>
+        <p className="text-sm font-semibold text-ink-muted">Para chegar na meta de {formatBRL(meta)} por mês</p>
         <p className="text-4xl font-bold tracking-tight text-brand tabular-nums">{formatBRL(r.precoMinimo)}</p>
         <p className="text-sm text-ink-muted">
-          Paga {formatBRL(r.custosFixosMes)} de custos
-          {r.outrasEntradasMes > 0 ? ` (${formatBRL(r.outrasEntradasMes)} deles cobertos por outras entradas)` : ""} e
-          entrega {formatBRL(meta)} por mês com {sessoes(r.capacidade.sessoesRealizadasMes)}.
+          é o menor preço por sessão de {nome}. Paga {formatBRL(r.custosFixosMes)} de custos
+          {r.outrasEntradasMes > 0 ? ` (${formatBRL(r.outrasEntradasMes)} cobertos por outras entradas)` : ""} com{" "}
+          {sessoes(n)} pagas por mês
+          {r.outrosServicos ? ` e o que os outros serviços deixam (${formatBRL(r.outrosServicos.liquido)})` : ""}.
         </p>
       </div>
 
@@ -493,10 +705,16 @@ function Conteudo({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
         </div>
       )}
 
+      <AgendaDoMesBloco agenda={r.agenda} nomePrincipal={r.nomePrincipal} n={n} />
+
+      {r.outrosServicos && <OutrosBloco r={r} />}
+
+      {r.precoAtual && <PlanoHoje r={r} meta={meta} />}
+
       {c.preco > 0 && (
         <section aria-labelledby="res-composicao" className="space-y-3">
           <h3 id="res-composicao" className="text-sm font-semibold text-ink-muted">
-            Para onde vai cada sessão
+            Para onde vai cada sessão de {nome}
           </h3>
           {/* SVG com atributos de largura: a CSP com nonce bloqueia style="" vindo do servidor. */}
           <div aria-hidden className="h-3 overflow-hidden rounded-full bg-surface-sunken">
@@ -519,70 +737,295 @@ function Conteudo({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
           </dl>
         </section>
       )}
-
-      <section aria-labelledby="res-agenda" className="space-y-2">
-        <h3 id="res-agenda" className="text-sm font-semibold text-ink-muted">
-          Capacidade da agenda
-        </h3>
-        <dl className="grid grid-cols-3 gap-2 text-center">
-          <Numero rotulo="por dia" valor={r.capacidade.sessoesPorDia} />
-          <Numero rotulo="por semana" valor={r.capacidade.sessoesPorSemana} />
-          <Numero rotulo="por mês" valor={r.capacidade.sessoesNaAgendaMes} />
-        </dl>
-        <p className="text-sm text-ink-muted">
-          Cabem {sessoes(r.capacidade.sessoesNaAgendaMes)} por mês. Com a ocupação informada, contamos{" "}
-          {sessoes(r.capacidade.sessoesRealizadasMes)} pagas.
-        </p>
-      </section>
-
-      {r.precoAtual && <PrecoAtual r={r} />}
     </>
   );
 }
 
-function Numero({ rotulo, valor }: { rotulo: string; valor: number }) {
+/** Horas do mês: o que cada coisa ocupa, o que sobra e, se não couber, quanto falta e o que cabe. */
+function AgendaDoMesBloco({ agenda: a, nomePrincipal, n }: { agenda: AgendaDoMes; nomePrincipal: string; n?: number }) {
+  const nome = nomePrincipal.toLocaleLowerCase("pt-BR");
+  const conflito = a.minutosFaltando > 0;
+  const partes = [
+    { rotulo: "Outros serviços", valor: a.minutosOutrosServicos, cor: "bg-brand/45", fill: "fill-brand/45" },
+    { rotulo: nomePrincipal, valor: a.minutosPrincipal, cor: "bg-brand", fill: "fill-brand" },
+    { rotulo: "Livre", valor: a.minutosLivres, cor: "bg-line", fill: "fill-line" },
+  ].filter((p) => p.valor > 0);
+  const total = Math.max(a.minutosNaAgenda, a.minutosOutrosServicos + a.minutosPrincipal);
+  const previstasNaoCabem = a.previstasMes !== undefined && a.previstasMes > a.horariosLivresParaPrincipal;
+  const outrosNaoCabem = a.minutosOutrosServicos > a.minutosNaAgenda;
+
   return (
-    <div className="rounded-xl bg-surface px-2 py-3 shadow-raised-sm">
-      <dd className="text-xl font-bold tabular-nums">{valor.toLocaleString("pt-BR")}</dd>
-      <dt className="text-xs text-ink-muted">{rotulo}</dt>
-    </div>
+    <section aria-labelledby="res-agenda" className="space-y-3">
+      <h3 id="res-agenda" className="text-sm font-semibold text-ink-muted">
+        Sua agenda no mês
+      </h3>
+      <p className="text-sm">
+        <strong className="tabular-nums">{horas(a.minutosNaAgenda)}</strong> disponíveis
+        {a.minutosOutrosServicos > 0 && (
+          <>
+            {" "}
+            · outros serviços usam <strong className="tabular-nums">{horas(a.minutosOutrosServicos)}</strong>
+          </>
+        )}
+        {a.minutosPrincipal > 0 && (
+          <>
+            {" "}
+            · {nome} usa <strong className="tabular-nums">{horas(a.minutosPrincipal)}</strong>
+          </>
+        )}
+      </p>
+      <div aria-hidden className="h-3 overflow-hidden rounded-full bg-surface-sunken">
+        <svg className="block size-full" viewBox="0 0 1000 12" preserveAspectRatio="none">
+          {barras(partes, total).map((b) => (
+            <rect key={b.rotulo} x={b.x} width={b.largura} height="12" className={b.fill} />
+          ))}
+        </svg>
+      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
+        {partes.map((p) => (
+          <li key={p.rotulo} className="flex items-center gap-1.5">
+            <span aria-hidden className={cn("size-2.5 rounded-full", p.cor)} />
+            {p.rotulo}: {horas(p.valor)}
+          </li>
+        ))}
+      </ul>
+
+      {conflito ? (
+        <div className="space-y-2 rounded-xl bg-danger-soft p-4 text-sm text-danger">
+          <p className="flex gap-2 font-semibold">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+            Não cabe: faltam {horas(a.minutosFaltando)} de agenda por mês.
+          </p>
+          {previstasNaoCabem && !outrosNaoCabem && (
+            <p>
+              As {sessoes(a.previstasMes!)} de {nome} previstas no mês não cabem: depois dos outros serviços sobram{" "}
+              {a.horariosLivresParaPrincipal} horários. Calculamos com os que cabem.
+            </p>
+          )}
+          <p className="font-semibold">O que cabe, mantendo o resto:</p>
+          <ul className="list-disc space-y-1 pl-5">
+            {a.previstasMes !== undefined && (
+              <li>
+                até {a.maxPrevistasSemana.toLocaleString("pt-BR")} {a.maxPrevistasSemana === 1 ? "sessão" : "sessões"}{" "}
+                de {nome} por semana
+              </li>
+            )}
+            {a.cabe
+              .filter((c) => c.maxUnidades > 0 && c.maxUnidades < c.unidadesMes)
+              .map((c) => (
+                <li key={c.nome}>
+                  {c.nome}: até {c.maxUnidades.toLocaleString("pt-BR")} por mês (hoje {c.unidadesMes})
+                </li>
+              ))}
+            <li>ou mais horas por dia, mais dias por semana ou sessões mais curtas</li>
+          </ul>
+        </div>
+      ) : (
+        n !== undefined && (
+          <p className="text-sm text-ink-muted">
+            {a.previstasMes === undefined
+              ? `Depois dos outros serviços cabem ${sessoes(a.horariosLivresParaPrincipal)} de ${nome} por mês. Com a ocupação informada, contamos ${n} pagas.`
+              : `Cabem até ${a.maxPrevistasSemana} por semana de ${nome}. Com a ocupação informada, das ${a.previstasMes} previstas no mês contamos ${n} pagas.`}
+            {a.minutosLivres > 0 ? ` Sobram ${horas(a.minutosLivres)} livres.` : ""}
+          </p>
+        )
+      )}
+    </section>
   );
 }
 
-function PrecoAtual({ r }: { r: ResultadoSimulador }) {
+function OutrosBloco({ r }: { r: ResultadoSimulador }) {
+  const o = r.outrosServicos!;
+  return (
+    <section aria-labelledby="res-outros" className="space-y-2">
+      <h3 id="res-outros" className="text-sm font-semibold text-ink-muted">
+        Outros serviços no mês
+      </h3>
+      <dl className="space-y-1.5 text-sm">
+        {o.itens.map((i, idx) => (
+          <div key={`${i.nome}-${idx}`} className="flex items-start justify-between gap-3">
+            <dt className="min-w-0">
+              {i.nome}
+              <span className="block text-xs text-ink-muted">
+                {i.unidadesMes.toLocaleString("pt-BR")} por mês · fatura {formatBRL(i.faturamento)}
+                {i.encontrosMes > 0 ? ` · ${i.encontrosMes} ${i.encontrosMes === 1 ? "encontro" : "encontros"}` : ""}
+              </span>
+            </dt>
+            <dd className={cn("shrink-0 tabular-nums", i.liquido < 0 && "text-danger")}>{sinal(i.liquido)}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="flex justify-between gap-3 border-t border-line pt-2 text-sm font-semibold">
+        <span>Deixam por mês</span>
+        <span className="tabular-nums">{sinal(o.liquido)}</span>
+      </p>
+      <p className="text-xs text-ink-muted">Já sem imposto, taxas e o custo por sessão de cada encontro.</p>
+    </section>
+  );
+}
+
+/** O plano com os preços de hoje: quanto entrega, quanto falta para a meta e se cabe na agenda. */
+function PlanoHoje({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
   const p = r.precoAtual!;
-  const capacidade = r.capacidade.sessoesRealizadasMes;
+  const nome = r.nomePrincipal.toLocaleLowerCase("pt-BR");
+  const n = r.capacidade.sessoesRealizadasMes;
   const renda = p.rendaNaOcupacao;
+  const falta = cents(meta - renda);
+  const chega = falta <= 0;
 
   let mensagem: string;
   if (p.sessoesParaMeta === null) {
-    mensagem = "Com esse preço cada sessão não cobre nem o próprio custo e os impostos.";
+    mensagem = `Com esse preço cada sessão de ${nome} não cobre nem o próprio custo e os impostos.`;
   } else if (p.cabeNaAgenda) {
-    mensagem = `Você chega na meta com ${sessoes(p.sessoesParaMeta)} por mês, e cabem ${capacidade}.`;
+    mensagem = `A meta vem com ${sessoes(p.sessoesParaMeta)} de ${nome} por mês, e o plano tem ${n}.`;
   } else {
-    mensagem = `Para chegar na meta seriam ${sessoes(p.sessoesParaMeta)} por mês, mas só cabem ${capacidade}.`;
+    const aMais = p.sessoesParaMeta - n;
+    mensagem = `Seriam ${sessoes(p.sessoesParaMeta)} de ${nome} por mês: ${aMais} a mais do que o plano tem, cerca de ${horas(aMais * r.agenda.minutosPorHorario)} de agenda.`;
   }
 
   return (
     <section
       aria-labelledby="res-atual"
-      className={cn("space-y-2 rounded-xl p-4", p.cabeNaAgenda ? "bg-brand-soft" : "bg-danger-soft")}
+      className={cn("space-y-2 rounded-xl p-4", chega ? "bg-brand-soft" : "bg-danger-soft")}
     >
       <h3 id="res-atual" className="text-sm font-semibold">
-        Cobrando {formatBRL(p.preco)} hoje
+        Seu plano cobrando {formatBRL(p.preco)} hoje
       </h3>
-      <p className={cn("text-sm", !p.cabeNaAgenda && "font-medium text-danger")}>{mensagem}</p>
       <p className="text-sm">
-        Na ocupação informada sobram{" "}
-        <strong className={cn("tabular-nums", renda < 0 ? "text-danger" : "text-positive")}>
-          {renda < 0 ? `− ${formatBRL(cents(-renda))}` : formatBRL(renda)}
-        </strong>{" "}
-        por mês.
+        Entrega{" "}
+        <strong className={cn("tabular-nums", renda < 0 ? "text-danger" : "text-positive")}>{sinal(renda)}</strong> por
+        mês.{" "}
+        {chega ? (
+          <>
+            Passa da meta em <strong className="tabular-nums">{formatBRL(cents(-falta))}</strong>.
+          </>
+        ) : (
+          <strong className="text-danger">Faltam {formatBRL(falta)} para a meta.</strong>
+        )}
       </p>
+      <p className={cn("text-sm", !p.cabeNaAgenda && "font-medium text-danger")}>{mensagem}</p>
+      {!chega && <p className="text-sm">Ou ajuste o preço para {formatBRL(r.precoMinimo)}.</p>}
       {p.sessoesEquilibrio !== null && (
         <p className="text-xs text-ink-muted">Os custos se pagam a partir de {sessoes(p.sessoesEquilibrio)}.</p>
       )}
     </section>
+  );
+}
+
+function sinal(valor: Cents): string {
+  return valor < 0 ? `− ${formatBRL(cents(-valor))}` : formatBRL(valor);
+}
+
+/** Um outro serviço na simulação: tipo, valor, quantidade, duração, encontros e taxa. */
+function OutroServicoItem({
+  item: o,
+  numero,
+  erros,
+  resultado,
+  alterar,
+  remover,
+}: {
+  item: CampoOutroServico;
+  numero: number;
+  erros: ErrosCampos;
+  resultado: ResultadoOutroServico | undefined;
+  alterar: <K extends keyof CampoOutroServico>(campo: K, valor: CampoOutroServico[K]) => void;
+  remover: () => void;
+}) {
+  const erro = (campo: "valor" | "quantidade" | "duracao" | "encontros" | "taxa") => erros[`outro-${o.id}-${campo}`];
+  return (
+    <li className="space-y-3 rounded-2xl bg-surface-sunken p-4">
+      <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+        <Field
+          label={`Serviço ${numero}${o.servicoId ? " · do cadastro" : ""}`}
+          name={`outro-nome-${o.id}`}
+          value={o.nome}
+          placeholder="Ex.: avaliação neuropsicológica"
+          autoComplete="off"
+          maxLength={80}
+          onChange={(ev) => alterar("nome", ev.target.value)}
+        />
+        <button
+          type="button"
+          onClick={remover}
+          aria-label={`Remover ${o.nome || `serviço ${numero}`}`}
+          className="flex size-11 items-center justify-center rounded-xl text-ink-muted hover:text-ink"
+        >
+          <Trash2 aria-hidden className="size-5" />
+        </button>
+      </div>
+      <Segmented legend="Como cobra" value={o.tipo} onChange={(v) => alterar("tipo", v)} options={TIPOS} />
+      <div className="grid grid-cols-2 gap-3">
+        <Field
+          label={ROTULO_VALOR[o.tipo]}
+          name={`outro-valor-${o.id}`}
+          value={o.valor}
+          inputMode="decimal"
+          placeholder="0,00"
+          autoComplete="off"
+          error={erro("valor")}
+          onChange={(ev) => alterar("valor", ev.target.value)}
+          className="col-span-2 sm:col-span-1"
+        />
+        <Field
+          label="Taxa (%)"
+          name={`outro-taxa-${o.id}`}
+          value={o.taxa}
+          inputMode="decimal"
+          autoComplete="off"
+          error={erro("taxa")}
+          onChange={(ev) => alterar("taxa", ev.target.value)}
+          className="col-span-2 sm:col-span-1"
+        />
+        <Field
+          label={ROTULO_QUANTIDADE[o.tipo]}
+          name={`outro-quantidade-${o.id}`}
+          value={o.quantidade}
+          inputMode="numeric"
+          placeholder="0"
+          autoComplete="off"
+          error={erro("quantidade")}
+          onChange={(ev) => alterar("quantidade", ev.target.value)}
+        />
+        <Select
+          label="Por"
+          name={`outro-periodo-${o.id}`}
+          value={o.periodo}
+          options={PERIODOS}
+          onChange={(ev) => alterar("periodo", ev.target.value === "semana" ? "semana" : "mes")}
+        />
+        {o.tipo !== "sublocacao" && (
+          <Field
+            label="Cada encontro (min)"
+            name={`outro-duracao-${o.id}`}
+            value={o.duracao}
+            inputMode="numeric"
+            autoComplete="off"
+            error={erro("duracao")}
+            onChange={(ev) => alterar("duracao", ev.target.value)}
+          />
+        )}
+        {o.tipo === "pacote" && (
+          <Field
+            label="Encontros no pacote"
+            name={`outro-encontros-${o.id}`}
+            value={o.encontros}
+            inputMode="numeric"
+            autoComplete="off"
+            error={erro("encontros")}
+            onChange={(ev) => alterar("encontros", ev.target.value)}
+          />
+        )}
+      </div>
+      {o.tipo === "sublocacao" && (
+        <p className="text-xs text-ink-muted">Sublocação não usa a sua agenda: só entra no dinheiro do mês.</p>
+      )}
+      {resultado && (
+        <p className={cn("text-sm", resultado.liquido < 0 ? "text-danger" : "text-ink-muted")}>
+          {resumoDoOutro(resultado)}
+        </p>
+      )}
+    </li>
   );
 }
 
