@@ -77,6 +77,36 @@ export type Database = {
           },
         ];
       };
+      appointment_series: {
+        Row: {
+          created_at: string;
+          id: string;
+          interval_weeks: number;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          interval_weeks: number;
+          workspace_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          interval_weeks?: number;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointment_series_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       appointments: {
         Row: {
           channel_id: string | null;
@@ -95,6 +125,7 @@ export type Database = {
           patient_id: string | null;
           payout_days: number;
           price_cents: number;
+          series_id: string | null;
           service_id: string | null;
           starts_at: string;
           status: Database["public"]["Enums"]["appointment_status"];
@@ -120,6 +151,7 @@ export type Database = {
           patient_id?: string | null;
           payout_days?: number;
           price_cents: number;
+          series_id?: string | null;
           service_id?: string | null;
           starts_at: string;
           status?: Database["public"]["Enums"]["appointment_status"];
@@ -144,6 +176,7 @@ export type Database = {
           patient_id?: string | null;
           payout_days?: number;
           price_cents?: number;
+          series_id?: string | null;
           service_id?: string | null;
           starts_at?: string;
           status?: Database["public"]["Enums"]["appointment_status"];
@@ -152,6 +185,13 @@ export type Database = {
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "appointments_series_fk";
+            columns: ["workspace_id", "series_id"];
+            isOneToOne: false;
+            referencedRelation: "appointment_series";
+            referencedColumns: ["workspace_id", "id"];
+          },
           {
             foreignKeyName: "appointments_workspace_id_channel_id_fkey";
             columns: ["workspace_id", "channel_id"];

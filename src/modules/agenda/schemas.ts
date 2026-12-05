@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { intField, optionalMoneyField, optionalText, uuid } from "@/lib/forms/form-state";
 
+import { MAX_OCCURRENCES } from "./recorrencia";
 import { isLocalDate, isLocalTime } from "./time";
 
 /** Select opcional: "" vira null. */
@@ -33,10 +34,38 @@ export const appointmentSchema = z
     /** Vazio = valor do serviço. */
     price: optionalMoneyField(),
     notes: optionalText(500),
+    /** Repetir: "" = não, "1" = semanal, "2" = quinzenal (só ao marcar). */
+    repeat: z.enum(["", "1", "2"]).optional().default(""),
+    /** Termina depois de N consultas ou numa data. */
+    endKind: z.enum(["count", "until"]).optional().default("count"),
+    count: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => (v ? v : undefined))
+      .pipe(intField(2, MAX_OCCURRENCES, `Entre 2 e ${MAX_OCCURRENCES} consultas.`).optional()),
+    until: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => (v ? v : undefined)),
+    /** Ao editar consulta de uma série: só esta ou esta e as próximas. */
+    scope: z.enum(["one", "following"]).optional().default("one"),
   })
   .superRefine((v, ctx) => {
     if (!v.patientId && !v.title) {
       ctx.addIssue({ code: "custom", path: ["title"], message: "Escolha a paciente ou dê um nome à consulta avulsa." });
+    }
+    if (!v.repeat || v.id) return;
+    if (v.endKind === "count" && v.count === undefined) {
+      ctx.addIssue({ code: "custom", path: ["count"], message: "Quantas consultas? Exemplo: 10" });
+    }
+    if (v.endKind === "until") {
+      if (!v.until || !isLocalDate(v.until)) {
+        ctx.addIssue({ code: "custom", path: ["until"], message: "Informe a data final." });
+      } else if (v.until < v.date) {
+        ctx.addIssue({ code: "custom", path: ["until"], message: "A data final vem depois do primeiro dia." });
+      }
     }
   });
 
@@ -51,3 +80,5 @@ export const paidSchema = z.object({
   id: uuid,
   paid: z.enum(["true", "false"]).transform((v) => v === "true"),
 });
+
+export const idSchema = z.object({ id: uuid });

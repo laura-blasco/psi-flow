@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, MonitorSmartphone } from "lucide-react";
+import { Building2, MonitorSmartphone, Repeat } from "lucide-react";
 import { useState } from "react";
 
 import { centsToInput, formatBRL, parseBRL, cents } from "@/lib/format/money";
@@ -9,7 +9,9 @@ import { cn } from "@/ui/cn";
 
 import { saveAppointment } from "./actions";
 import { appointmentNet } from "./money";
+import { INTERVAL_LABEL, MAX_OCCURRENCES, describeRecurrence, recurrenceDates, summarizeDates } from "./recorrencia";
 import type { AppointmentModality } from "./status";
+import { isLocalDate, isLocalTime } from "./time";
 
 export type FormOptions = {
   patients: { id: string; name: string }[];
@@ -35,6 +37,8 @@ export type FormInitial = {
   durationMinutes: string;
   price: string;
   notes: string;
+  /** Consulta de uma série: intervalo e quantas agendadas vêm depois desta. */
+  series?: { intervalWeeks: number; followingCount: number };
 };
 
 /**
@@ -58,6 +62,13 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
   const [channelId, setChannelId] = useState(initial.channelId);
   const [modality, setModality] = useState<AppointmentModality>(initial.modality);
   const [price, setPrice] = useState(initial.price);
+  const [date, setDate] = useState(initial.date);
+  const [time, setTime] = useState(initial.time);
+  const [repeat, setRepeat] = useState<"" | "1" | "2">("");
+  const [endKind, setEndKind] = useState<"count" | "until">("count");
+  const [count, setCount] = useState("10");
+  const [until, setUntil] = useState("");
+  const [scope, setScope] = useState<"one" | "following">("one");
 
   const service = options.services.find((s) => s.id === serviceId);
   const channel = options.channels.find((c) => c.id === channelId);
@@ -131,9 +142,55 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
       )}
 
       <div className="grid grid-cols-2 gap-4">
-        <FormField label="Dia" name="date" type="date" required defaultValue={initial.date} />
-        <FormField label="Horário" name="time" type="time" required step={300} defaultValue={initial.time} />
+        <FormField
+          label="Dia"
+          name="date"
+          type="date"
+          required
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+        <FormField
+          label="Horário"
+          name="time"
+          type="time"
+          required
+          step={300}
+          value={time}
+          onChange={(e) => setTime(e.target.value)}
+        />
       </div>
+
+      {!isEditing && (
+        <RepeatFields
+          date={date}
+          time={time}
+          repeat={repeat}
+          setRepeat={setRepeat}
+          endKind={endKind}
+          setEndKind={setEndKind}
+          count={count}
+          setCount={setCount}
+          until={until}
+          setUntil={setUntil}
+        />
+      )}
+
+      {initial.series && initial.series.followingCount > 0 && (
+        <Segmented
+          legend={`Consulta ${INTERVAL_LABEL[initial.series.intervalWeeks] ?? "recorrente"}: aplicar a`}
+          name="scope"
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: "one", label: "Só esta" },
+            {
+              value: "following",
+              label: `Esta e ${initial.series.followingCount === 1 ? "a próxima" : `as ${initial.series.followingCount} próximas`}`,
+            },
+          ]}
+        />
+      )}
 
       <FormSelect
         label="Serviço"
@@ -245,8 +302,143 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
       )}
 
       <SubmitButton className="w-full" pendingText="Salvando…">
-        {state.values?.confirmarConflito ? "Marcar mesmo assim" : isEditing ? "Salvar alterações" : "Marcar consulta"}
+        {state.values?.confirmarConflito
+          ? isEditing
+            ? "Salvar mesmo assim"
+            : "Marcar mesmo assim"
+          : isEditing
+            ? "Salvar alterações"
+            : repeat
+              ? "Marcar consultas"
+              : "Marcar consulta"}
       </SubmitButton>
     </>
+  );
+}
+
+type Option<T extends string> = { value: T; label: string; icon?: React.ReactNode };
+
+/** Escolha de um toque entre poucas opções (mesmo visual da modalidade). */
+function Segmented<T extends string>({
+  legend,
+  name,
+  value,
+  onChange,
+  options,
+}: {
+  legend: string;
+  name?: string;
+  value: T;
+  onChange: (v: T) => void;
+  options: Option<T>[];
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 block text-sm font-semibold text-ink">{legend}</legend>
+      {name && <input type="hidden" name={name} value={value} />}
+      <div className={cn("grid gap-2", options.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={value === o.value}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition-all",
+              value === o.value
+                ? "bg-brand text-on-brand shadow-inset"
+                : "bg-surface text-ink-muted shadow-raised-sm hover:text-ink",
+            )}
+          >
+            {o.icon}
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** "Repetir": semanal ou quinzenal, terminando após N consultas ou numa data. */
+function RepeatFields(props: {
+  date: string;
+  time: string;
+  repeat: "" | "1" | "2";
+  setRepeat: (v: "" | "1" | "2") => void;
+  endKind: "count" | "until";
+  setEndKind: (v: "count" | "until") => void;
+  count: string;
+  setCount: (v: string) => void;
+  until: string;
+  setUntil: (v: string) => void;
+}) {
+  const { date, time, repeat, endKind, count, until } = props;
+  const n = Number(count);
+  const validCount = Number.isInteger(n) && n >= 2 && n <= MAX_OCCURRENCES;
+  const dates =
+    repeat && isLocalDate(date)
+      ? endKind === "until"
+        ? isLocalDate(until) && until >= date
+          ? recurrenceDates(date, { intervalWeeks: Number(repeat) as 1 | 2, end: { kind: "until", until } })
+          : null
+        : validCount
+          ? recurrenceDates(date, { intervalWeeks: Number(repeat) as 1 | 2, end: { kind: "count", count: n } })
+          : null
+      : null;
+
+  return (
+    <div className="space-y-4">
+      <Segmented
+        legend="Repetir"
+        name="repeat"
+        value={repeat}
+        onChange={props.setRepeat}
+        options={[
+          { value: "", label: "Não" },
+          { value: "1", label: "Semanal", icon: <Repeat aria-hidden className="size-4" /> },
+          { value: "2", label: "Quinzenal", icon: <Repeat aria-hidden className="size-4" /> },
+        ]}
+      />
+      {repeat && (
+        <div className="space-y-4 rounded-2xl bg-brand-soft/60 p-4">
+          <Segmented
+            legend="Termina"
+            name="endKind"
+            value={endKind}
+            onChange={props.setEndKind}
+            options={[
+              { value: "count", label: "Nº de consultas" },
+              { value: "until", label: "Numa data" },
+            ]}
+          />
+          {endKind === "count" ? (
+            <FormField
+              label="Quantas consultas"
+              name="count"
+              inputMode="numeric"
+              autoComplete="off"
+              value={count}
+              onChange={(e) => props.setCount(e.target.value)}
+              hint={`De 2 a ${MAX_OCCURRENCES}`}
+            />
+          ) : (
+            <FormField
+              label="Última data"
+              name="until"
+              type="date"
+              min={date}
+              value={until}
+              onChange={(e) => props.setUntil(e.target.value)}
+            />
+          )}
+          {dates && isLocalTime(time) && (
+            <p className="text-sm font-medium text-brand-strong" aria-live="polite">
+              {describeRecurrence(date, time, Number(repeat))} · {summarizeDates(dates)}
+              {endKind === "until" && dates.length === MAX_OCCURRENCES ? ` (máximo de ${MAX_OCCURRENCES})` : ""}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

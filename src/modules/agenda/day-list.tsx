@@ -1,4 +1,4 @@
-import { Building2, CircleDollarSign, MonitorSmartphone, Pencil } from "lucide-react";
+import { Building2, CircleDollarSign, MonitorSmartphone, Pencil, Repeat } from "lucide-react";
 import Link from "next/link";
 
 import { cents, formatBRL } from "@/lib/format/money";
@@ -6,11 +6,13 @@ import { cn } from "@/ui/cn";
 import { EmptyState } from "@/ui/empty-state";
 
 import { STATUS_LABEL, type AppointmentModality, type AppointmentStatus } from "./status";
+import { RepeatButton } from "./repeat-button";
 import { StatusButtons } from "./status-buttons";
 import { instantToZoned } from "./time";
 
 export type AgendaRow = {
   id: string;
+  series_id: string | null;
   title: string | null;
   modality: AppointmentModality;
   starts_at: string;
@@ -96,6 +98,9 @@ export function DayList({
                 >
                   {item.row.patient?.full_name ?? item.row.title ?? "Consulta"}
                   {!item.row.patient && <span className="ml-2 text-xs font-medium text-ink-muted">avulsa</span>}
+                  {item.row.series_id && (
+                    <Repeat aria-label="Recorrente" className="ml-2 inline size-3.5 align-[-2px] text-ink-muted" />
+                  )}
                 </p>
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
                   <span className="inline-flex items-center gap-1">
@@ -128,8 +133,10 @@ export function DayList({
               </div>
             </div>
             {item.row.status !== "cancelled" && (
-              <div className="mt-3 border-t border-line/60 pt-3">
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-line/60 pt-3">
                 <StatusButtons id={item.row.id} status={item.row.status} paid={Boolean(item.row.paid_at)} compact />
+                {/* Na série a próxima já existe; nas outras, repetir é um toque. */}
+                {!item.row.series_id && <RepeatButton id={item.row.id} compact />}
               </div>
             )}
           </li>

@@ -7,7 +7,7 @@ import type { FormOptions } from "./appointment-form";
 type Ctx = Awaited<ReturnType<typeof requireWorkspace>>;
 
 export const APPOINTMENT_COLUMNS =
-  "id, patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, status, price_cents, fee_cents, net_cents, expected_payment_on, paid_at, notes, patient:patients(full_name), service:services(name), office:offices(name), channel:channels(name)" as const;
+  "id, series_id, patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, status, price_cents, fee_cents, net_cents, expected_payment_on, paid_at, notes, patient:patients(full_name), service:services(name), office:offices(name), channel:channels(name)" as const;
 
 /** Cadastros ativos para os seletores da marcação + atalhos por paciente. */
 export async function loadFormOptions({ supabase }: Ctx): Promise<FormOptions & { lastAny: LastUsed | null }> {

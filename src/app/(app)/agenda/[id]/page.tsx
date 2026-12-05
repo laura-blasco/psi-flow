@@ -8,6 +8,9 @@ import { deleteAppointment } from "@/modules/agenda/actions";
 import { AppointmentForm } from "@/modules/agenda/appointment-form";
 import { loadFormOptions } from "@/modules/agenda/queries";
 import { STATUS_LABEL } from "@/modules/agenda/status";
+import { CancelSeries } from "@/modules/agenda/cancel-series";
+import { INTERVAL_LABEL } from "@/modules/agenda/recorrencia";
+import { RepeatButton } from "@/modules/agenda/repeat-button";
 import { StatusButtons } from "@/modules/agenda/status-buttons";
 import { formatDayLabel, instantToZoned, isLocalDate, minutesBetween } from "@/modules/agenda/time";
 import { Card } from "@/ui/card";
@@ -29,13 +32,27 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
     supabase
       .from("appointments")
       .select(
-        "id, patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, status, price_cents, fee_cents, net_cents, expected_payment_on, paid_at, notes, patient:patients(full_name)",
+        "id, series_id, series:appointment_series(interval_weeks), patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, status, price_cents, fee_cents, net_cents, expected_payment_on, paid_at, notes, patient:patients(full_name)",
       )
       .eq("id", id)
       .maybeSingle(),
     loadFormOptions(ctx),
   ]);
   if (!appt) notFound();
+
+  // Quantas consultas agendadas da mesma série vêm depois desta.
+  const { count: followingCount } = appt.series_id
+    ? await supabase
+        .from("appointments")
+        .select("id", { count: "exact", head: true })
+        .eq("series_id", appt.series_id)
+        .eq("status", "scheduled")
+        .gt("starts_at", appt.starts_at)
+    : { count: 0 };
+  const series =
+    appt.series_id && appt.series
+      ? { intervalWeeks: appt.series.interval_weeks, followingCount: followingCount ?? 0 }
+      : undefined;
 
   const start = instantToZoned(appt.starts_at, tz);
   const back = typeof query.dia === "string" && isLocalDate(query.dia) ? query.dia : start.date;
@@ -61,6 +78,17 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
 
       <Card className="space-y-4">
         <StatusButtons id={appt.id} status={appt.status} paid={Boolean(appt.paid_at)} />
+        {series ? (
+          <p className="text-sm text-ink-muted">
+            Consulta {INTERVAL_LABEL[series.intervalWeeks] ?? "recorrente"}
+            {series.followingCount > 0
+              ? ` · mais ${series.followingCount} ${series.followingCount === 1 ? "agendada" : "agendadas"} depois desta`
+              : " · esta é a última da série"}
+            .
+          </p>
+        ) : (
+          appt.status !== "cancelled" && <RepeatButton id={appt.id} />
+        )}
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <div>
             <dt className="text-xs text-ink-muted">Valor</dt>
@@ -104,9 +132,14 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
             durationMinutes: String(minutesBetween(appt.starts_at, appt.ends_at)),
             price: centsToInput(appt.price_cents),
             notes: appt.notes ?? "",
+            series,
           }}
         />
       </Card>
+
+      {series && (appt.status === "scheduled" || series.followingCount > 0) && (
+        <CancelSeries id={appt.id} total={series.followingCount + (appt.status === "scheduled" ? 1 : 0)} />
+      )}
 
       {appt.status === "cancelled" && (
         <ActionForm action={deleteAppointment}>
