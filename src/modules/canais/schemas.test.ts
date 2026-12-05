@@ -10,7 +10,14 @@ describe("canal de origem", () => {
       feePercent: 0,
       feeFixed: 0,
       payoutDays: 0,
+      accountId: null,
     });
+  });
+
+  it("guarda a conta onde o repasse cai, e recusa id inválido", () => {
+    const id = "6f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f";
+    expect(channelSchema.parse({ name: "Conexa", kind: "platform", accountId: id }).accountId).toBe(id);
+    expect(channelSchema.safeParse({ name: "Conexa", kind: "platform", accountId: "x" }).success).toBe(false);
   });
 
   it("plataforma com taxa percentual, fixa e prazo", () => {

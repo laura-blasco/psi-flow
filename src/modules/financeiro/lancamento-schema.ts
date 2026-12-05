@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { moneyField, optionalText, uuid } from "@/lib/forms/form-state";
 
+import { contaOpcional } from "@/modules/contas/schemas";
+
 import { categoriaValida } from "./lancamentos";
 
 const vazioViraNulo = (v: string | undefined) => (v ? v : null);
@@ -26,6 +28,7 @@ export const lancamentoSchema = z
     category: z.string().trim().max(20).optional().transform(vazioViraNulo),
     description: optionalText(120),
     officeId: z.string().optional().transform(vazioViraNulo).pipe(uuid.nullable()),
+    accountId: contaOpcional,
   })
   .refine((l) => categoriaValida(l.direction, l.category), {
     path: ["category"],

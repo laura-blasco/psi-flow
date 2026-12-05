@@ -1,4 +1,4 @@
-import { Building2, CalendarSync, ChevronRight, HandCoins, LogOut, Stethoscope } from "lucide-react";
+import { Building2, CalendarSync, ChevronRight, HandCoins, Landmark, LogOut, Stethoscope } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -16,11 +16,12 @@ export const metadata: Metadata = { title: "Ajustes" };
 
 export default async function AjustesPage() {
   const { user, workspace, supabase } = await requireWorkspace();
-  const [offices, costs, services, channels, calendar, perfil] = await Promise.all([
+  const [offices, costs, services, channels, accounts, calendar, perfil] = await Promise.all([
     supabase.from("offices").select("id", { count: "exact", head: true }).is("archived_at", null),
     supabase.from("costs").select("amount_cents, recurrence").is("archived_at", null),
     supabase.from("services").select("id", { count: "exact", head: true }).is("archived_at", null),
     supabase.from("channels").select("id", { count: "exact", head: true }).is("archived_at", null),
+    supabase.from("accounts").select("id", { count: "exact", head: true }).is("archived_at", null),
     supabase
       .from("calendar_connections")
       .select("status")
@@ -56,6 +57,14 @@ export default async function AjustesPage() {
       icon: HandCoins,
       title: "Canais de atendimento",
       detail: `${channels.count ?? 0} canal(is): particular, plataformas e planos`,
+    },
+    {
+      href: "/ajustes/contas",
+      icon: Landmark,
+      title: "Contas e caixa",
+      detail: accounts.count
+        ? `${accounts.count} conta(s): bancos, carteiras e dinheiro`
+        : "Opcional: bancos, carteiras e dinheiro em caixa",
     },
     {
       href: "/ajustes/agenda-google",

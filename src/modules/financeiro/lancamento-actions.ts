@@ -14,6 +14,7 @@ function revalidate() {
   revalidatePath("/financeiro");
   revalidatePath("/financeiro/lancamentos");
   revalidatePath("/financeiro/simulador");
+  revalidatePath("/financeiro/contas", "layout");
 }
 
 export async function saveLancamento(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -29,12 +30,26 @@ export async function saveLancamento(_prev: FormState, formData: FormData): Prom
     category: l.category,
     description: l.description,
     office_id: l.officeId,
+    account_id: l.accountId,
   };
 
   if (l.id) {
+    // Mudou valor, data, tipo ou conta: o que foi conferido precisa ser conferido de novo.
+    const { data: antes } = await supabase
+      .from("cash_entries")
+      .select("direction, amount_cents, occurred_on, account_id")
+      .eq("id", l.id)
+      .eq("workspace_id", workspace.id)
+      .maybeSingle();
+    const mudouDinheiro =
+      !antes ||
+      antes.direction !== row.direction ||
+      antes.amount_cents !== row.amount_cents ||
+      antes.occurred_on !== row.occurred_on ||
+      antes.account_id !== row.account_id;
     const { data, error } = await supabase
       .from("cash_entries")
-      .update(row)
+      .update(mudouDinheiro ? { ...row, reconciled_at: null } : row)
       .eq("id", l.id)
       .eq("workspace_id", workspace.id)
       .select("id");

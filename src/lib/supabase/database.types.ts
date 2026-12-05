@@ -3,6 +3,57 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      accounts: {
+        Row: {
+          archived_at: string | null;
+          bank: string | null;
+          created_at: string;
+          id: string;
+          is_default: boolean;
+          kind: string;
+          name: string;
+          opening_balance_cents: number;
+          opening_on: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          archived_at?: string | null;
+          bank?: string | null;
+          created_at?: string;
+          id?: string;
+          is_default?: boolean;
+          kind?: string;
+          name: string;
+          opening_balance_cents?: number;
+          opening_on?: string;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          archived_at?: string | null;
+          bank?: string | null;
+          created_at?: string;
+          id?: string;
+          is_default?: boolean;
+          kind?: string;
+          name?: string;
+          opening_balance_cents?: number;
+          opening_on?: string;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "accounts_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       appointment_calendar_events: {
         Row: {
           appointment_id: string | null;
@@ -109,6 +160,7 @@ export type Database = {
       };
       appointments: {
         Row: {
+          account_id: string | null;
           channel_id: string | null;
           created_at: string;
           ends_at: string;
@@ -127,6 +179,7 @@ export type Database = {
           patient_id: string | null;
           payout_days: number;
           price_cents: number;
+          reconciled_at: string | null;
           series_id: string | null;
           service_id: string | null;
           starts_at: string;
@@ -137,6 +190,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          account_id?: string | null;
           channel_id?: string | null;
           created_at?: string;
           ends_at: string;
@@ -155,6 +209,7 @@ export type Database = {
           patient_id?: string | null;
           payout_days?: number;
           price_cents: number;
+          reconciled_at?: string | null;
           series_id?: string | null;
           service_id?: string | null;
           starts_at: string;
@@ -164,6 +219,7 @@ export type Database = {
           workspace_id: string;
         };
         Update: {
+          account_id?: string | null;
           channel_id?: string | null;
           created_at?: string;
           ends_at?: string;
@@ -182,6 +238,7 @@ export type Database = {
           patient_id?: string | null;
           payout_days?: number;
           price_cents?: number;
+          reconciled_at?: string | null;
           series_id?: string | null;
           service_id?: string | null;
           starts_at?: string;
@@ -191,6 +248,13 @@ export type Database = {
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "appointments_account_fk";
+            columns: ["workspace_id", "account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["workspace_id", "id"];
+          },
           {
             foreignKeyName: "appointments_package_fk";
             columns: ["workspace_id", "package_id"];
@@ -350,6 +414,7 @@ export type Database = {
       };
       cash_entries: {
         Row: {
+          account_id: string | null;
           amount_cents: number;
           category: string | null;
           created_at: string;
@@ -358,11 +423,13 @@ export type Database = {
           id: string;
           occurred_on: string;
           office_id: string | null;
+          reconciled_at: string | null;
           updated_at: string;
           workspace_id: string;
         };
         ComputedFields: never;
         Insert: {
+          account_id?: string | null;
           amount_cents: number;
           category?: string | null;
           created_at?: string;
@@ -371,10 +438,12 @@ export type Database = {
           id?: string;
           occurred_on?: string;
           office_id?: string | null;
+          reconciled_at?: string | null;
           updated_at?: string;
           workspace_id: string;
         };
         Update: {
+          account_id?: string | null;
           amount_cents?: number;
           category?: string | null;
           created_at?: string;
@@ -383,10 +452,18 @@ export type Database = {
           id?: string;
           occurred_on?: string;
           office_id?: string | null;
+          reconciled_at?: string | null;
           updated_at?: string;
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "cash_entries_account_fk";
+            columns: ["workspace_id", "account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["workspace_id", "id"];
+          },
           {
             foreignKeyName: "cash_entries_workspace_id_fkey";
             columns: ["workspace_id"];
@@ -405,6 +482,7 @@ export type Database = {
       };
       channels: {
         Row: {
+          account_id: string | null;
           archived_at: string | null;
           created_at: string;
           fee_bps: number;
@@ -418,6 +496,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          account_id?: string | null;
           archived_at?: string | null;
           created_at?: string;
           fee_bps?: number;
@@ -430,6 +509,7 @@ export type Database = {
           workspace_id: string;
         };
         Update: {
+          account_id?: string | null;
           archived_at?: string | null;
           created_at?: string;
           fee_bps?: number;
@@ -442,6 +522,13 @@ export type Database = {
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "channels_account_fk";
+            columns: ["workspace_id", "account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["workspace_id", "id"];
+          },
           {
             foreignKeyName: "channels_workspace_id_fkey";
             columns: ["workspace_id"];
@@ -556,6 +643,7 @@ export type Database = {
       };
       packages: {
         Row: {
+          account_id: string | null;
           cancelled_at: string | null;
           channel_id: string | null;
           created_at: string;
@@ -573,6 +661,7 @@ export type Database = {
           patient_id: string | null;
           payout_days: number;
           price_cents: number;
+          reconciled_at: string | null;
           service_id: string | null;
           sessions_total: number;
           sold_at: string;
@@ -582,6 +671,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          account_id?: string | null;
           cancelled_at?: string | null;
           channel_id?: string | null;
           created_at?: string;
@@ -599,6 +689,7 @@ export type Database = {
           patient_id?: string | null;
           payout_days?: number;
           price_cents: number;
+          reconciled_at?: string | null;
           service_id?: string | null;
           sessions_total: number;
           sold_at?: string;
@@ -607,6 +698,7 @@ export type Database = {
           workspace_id: string;
         };
         Update: {
+          account_id?: string | null;
           cancelled_at?: string | null;
           channel_id?: string | null;
           created_at?: string;
@@ -624,6 +716,7 @@ export type Database = {
           patient_id?: string | null;
           payout_days?: number;
           price_cents?: number;
+          reconciled_at?: string | null;
           service_id?: string | null;
           sessions_total?: number;
           sold_at?: string;
@@ -632,6 +725,13 @@ export type Database = {
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "packages_account_fk";
+            columns: ["workspace_id", "account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["workspace_id", "id"];
+          },
           {
             foreignKeyName: "packages_workspace_id_channel_id_fkey";
             columns: ["workspace_id", "channel_id"];
