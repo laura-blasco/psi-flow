@@ -1,24 +1,32 @@
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 
 import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { cents, formatBRL } from "@/lib/format/money";
+import { activeCount, groupByDay } from "@/modules/agenda/calendario";
 import { DayList, type AgendaRow, type BusyBlock } from "@/modules/agenda/day-list";
+import { MonthCalendar } from "@/modules/agenda/month-calendar";
 import { APPOINTMENT_COLUMNS } from "@/modules/agenda/queries";
 import { KeyboardShortcuts, ShortcutHint } from "@/modules/agenda/shortcuts";
 import { weekSummary } from "@/modules/agenda/status";
 import {
   addDays,
+  addMonths,
   formatDayLabel,
+  formatMonthLabel,
   formatWeekLabel,
   instantToZoned,
   isLocalDate,
+  monthGridRange,
+  sameMonth,
   todayIn,
   weekDays,
   weekRange,
   weekdayShort,
 } from "@/modules/agenda/time";
+import { VIEW_COOKIE, ViewSwitch, type AgendaView } from "@/modules/agenda/view-switch";
 import { cn } from "@/ui/cn";
 import { PageHeader } from "@/ui/page-header";
 import { ToastFromQuery } from "@/ui/toast";
@@ -28,6 +36,8 @@ export const metadata: Metadata = { title: "Agenda" };
 const AVISOS = {
   marcada: "Consulta marcada.",
   serie: "Consultas recorrentes marcadas.",
+  "marcada-paciente": "Consulta marcada e paciente cadastrada. Complete o perfil quando quiser.",
+  "serie-paciente": "Consultas marcadas e paciente cadastrada. Complete o perfil quando quiser.",
   "serie-cancelada": "Consultas da série canceladas.",
   apagada: "Consulta apagada.",
 };
@@ -43,8 +53,13 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
 
   const today = todayIn(tz);
   const day = typeof params.dia === "string" && isLocalDate(params.dia) ? params.dia : today;
+  // Visão: a do endereço; senão a última usada neste aparelho; senão a semana.
+  const saved = (await cookies()).get(VIEW_COOKIE)?.value;
+  const view: AgendaView =
+    params.ver === "mes" || params.ver === "semana" ? params.ver : saved === "mes" ? "mes" : "semana";
+  const isMonth = view === "mes";
   const days = weekDays(day);
-  const { from, to } = weekRange(day, tz);
+  const { from, to } = isMonth ? monthGridRange(day, tz) : weekRange(day, tz);
 
   const { data } = await supabase
     .from("appointments")
@@ -57,31 +72,34 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
   // Horários ocupados do Google entram aqui quando a integração estiver ligada.
   const busy: BusyBlock[] = [];
 
-  const byDay = new Map<string, AgendaRow[]>();
-  for (const r of rows) {
-    const d = instantToZoned(r.starts_at, tz).date;
-    byDay.set(d, [...(byDay.get(d) ?? []), r]);
-  }
+  const byDay = groupByDay(rows, tz);
   const dayRows = byDay.get(day) ?? [];
   const dayBusy = busy.filter((b) => instantToZoned(b.start, tz).date === day);
-  const summary = weekSummary(rows);
+  const summary = isMonth
+    ? weekSummary(rows.filter((r) => sameMonth(instantToZoned(r.starts_at, tz).date, day)))
+    : weekSummary(rows);
+
+  const q = (d: string) => `/agenda?ver=${view}&dia=${d}`;
+  const prev = isMonth ? addMonths(day, -1) : addDays(day, -7);
+  const next = isMonth ? addMonths(day, 1) : addDays(day, 7);
+  const periodLabel = isMonth ? "Mês" : "Semana";
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Agenda" eyebrow={formatWeekLabel(day)}>
+      <PageHeader title="Agenda" eyebrow={isMonth ? formatMonthLabel(day) : formatWeekLabel(day)}>
         <div className="flex items-center gap-2">
-          <Link href={`/agenda?dia=${addDays(day, -7)}`} aria-label="Semana anterior" className={navButton}>
+          <Link href={q(prev)} aria-label={isMonth ? "Mês anterior" : "Semana anterior"} className={navButton}>
             <ChevronLeft aria-hidden className="size-5" />
           </Link>
           {day !== today && (
             <Link
-              href="/agenda"
+              href={q(today)}
               className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-brand"
             >
               Hoje
             </Link>
           )}
-          <Link href={`/agenda?dia=${addDays(day, 7)}`} aria-label="Próxima semana" className={navButton}>
+          <Link href={q(next)} aria-label={isMonth ? "Próximo mês" : "Próxima semana"} className={navButton}>
             <ChevronRight aria-hidden className="size-5" />
           </Link>
         </div>
@@ -91,41 +109,53 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
       <KeyboardShortcuts
         keys={{
           n: `/agenda/nova?dia=${day}`,
-          ArrowLeft: `/agenda?dia=${addDays(day, -1)}`,
-          ArrowRight: `/agenda?dia=${addDays(day, 1)}`,
-          ArrowUp: `/agenda?dia=${addDays(day, -7)}`,
-          ArrowDown: `/agenda?dia=${addDays(day, 7)}`,
-          h: "/agenda",
+          ArrowLeft: q(addDays(day, -1)),
+          ArrowRight: q(addDays(day, 1)),
+          ArrowUp: q(addDays(day, -7)),
+          ArrowDown: q(addDays(day, 7)),
+          PageUp: q(prev),
+          PageDown: q(next),
+          h: q(today),
+          m: `/agenda?ver=mes&dia=${day}`,
+          s: `/agenda?ver=semana&dia=${day}`,
         }}
       />
 
-      <nav aria-label="Dias da semana" className="grid grid-cols-7 gap-1.5 sm:gap-3">
-        {days.map((d) => {
-          const count = (byDay.get(d) ?? []).filter((r) => r.status !== "cancelled").length;
-          const selected = d === day;
-          return (
-            <Link
-              key={d}
-              href={`/agenda?dia=${d}`}
-              aria-current={selected ? "date" : undefined}
-              aria-label={`${formatDayLabel(d)}, ${count} ${count === 1 ? "consulta" : "consultas"}`}
-              className={cn(
-                "flex min-h-16 flex-col items-center justify-center rounded-xl text-xs transition-all",
-                selected ? "bg-brand text-on-brand shadow-inset" : "bg-surface text-ink shadow-raised-sm",
-                d === today && !selected && "ring-2 ring-brand/40",
-              )}
-            >
-              <span className={cn("font-medium", selected ? "text-on-brand/85" : "text-ink-muted")}>
-                {weekdayShort(d)}
-              </span>
-              <span className="text-lg leading-tight font-bold tabular-nums">{Number(d.slice(8))}</span>
-              <span aria-hidden className="h-3 text-[10px] leading-3 font-semibold">
-                {count > 0 ? count : ""}
-              </span>
-            </Link>
-          );
-        })}
-      </nav>
+      <ViewSwitch view={view} day={day} />
+
+      {isMonth ? (
+        <MonthCalendar day={day} today={today} byDay={byDay} timeZone={tz} />
+      ) : (
+        <nav aria-label="Dias da semana" className="grid grid-cols-7 gap-1.5 sm:gap-3">
+          {days.map((d) => {
+            const count = activeCount(byDay.get(d));
+            const selected = d === day;
+            return (
+              <Link
+                key={d}
+                href={q(d)}
+                replace
+                scroll={false}
+                aria-current={selected ? "date" : undefined}
+                aria-label={`${formatDayLabel(d)}, ${count} ${count === 1 ? "consulta" : "consultas"}`}
+                className={cn(
+                  "flex min-h-16 flex-col items-center justify-center rounded-xl text-xs transition-all",
+                  selected ? "bg-brand text-on-brand shadow-inset" : "bg-surface text-ink shadow-raised-sm",
+                  d === today && !selected && "ring-2 ring-brand/40",
+                )}
+              >
+                <span className={cn("font-medium", selected ? "text-on-brand/85" : "text-ink-muted")}>
+                  {weekdayShort(d)}
+                </span>
+                <span className="text-lg leading-tight font-bold tabular-nums">{Number(d.slice(8))}</span>
+                <span aria-hidden className="h-3 text-[10px] leading-3 font-semibold">
+                  {count > 0 ? count : ""}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
 
       <section aria-labelledby="dia-titulo" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
@@ -143,7 +173,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
       </section>
 
       <p className="text-sm text-ink-muted">
-        Semana: {summary.count} {summary.count === 1 ? "consulta" : "consultas"} ·{" "}
+        {periodLabel}: {summary.count} {summary.count === 1 ? "consulta" : "consultas"} ·{" "}
         <span className="whitespace-nowrap">{formatBRL(cents(summary.net))} líquido previsto</span> ·{" "}
         <span className="whitespace-nowrap">{formatBRL(cents(summary.received))} recebido</span>
       </p>
@@ -153,6 +183,8 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
           ["N", "nova consulta"],
           ["← →", "dia"],
           ["↑ ↓", "semana"],
+          ["PgUp PgDn", isMonth ? "mês" : "semana"],
+          ["M / S", "mês / semana"],
           ["H", "hoje"],
         ]}
       />

@@ -152,3 +152,72 @@ export function formatWeekLabel(date: LocalDate): string {
   };
   return `${fmt(days[0]!)} – ${fmt(days[6]!)}`;
 }
+
+const MONTHS_LONG = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+];
+
+/** Primeiro dia do mês da data: "2026-12-17" → "2026-12-01". */
+export function startOfMonth(date: LocalDate): LocalDate {
+  return `${date.slice(0, 7)}-01`;
+}
+
+/**
+ * Soma meses mantendo o dia quando existe; senão cai no último dia do mês
+ * (31 de jan + 1 mês = 28/29 de fev).
+ */
+export function addMonths(date: LocalDate, months: number): LocalDate {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const index = y * 12 + (m - 1) + months;
+  const year = Math.floor(index / 12);
+  const month = index - year * 12; // 0-11
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${String(year).padStart(4, "0")}-${pad(month + 1)}-${pad(Math.min(d, lastDay))}`;
+}
+
+/**
+ * Grade do calendário do mês: semanas de segunda a domingo, completando com
+ * dias do mês anterior e do seguinte (4 a 6 semanas).
+ */
+export function monthGrid(date: LocalDate): LocalDate[][] {
+  const first = startOfMonth(date);
+  const last = addDays(startOfMonth(addMonths(first, 1)), -1);
+  const weeks: LocalDate[][] = [];
+  for (let monday = startOfWeek(first); monday <= last; monday = addDays(monday, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, i) => addDays(monday, i)));
+  }
+  return weeks;
+}
+
+/** Intervalo [início, fim) da grade do mês em instantes (inclui as bordas visíveis). */
+export function monthGridRange(date: LocalDate, timeZone: string): { from: Date; to: Date } {
+  const weeks = monthGrid(date);
+  const firstDay = weeks[0]![0]!;
+  const lastDay = weeks.at(-1)![6]!;
+  return {
+    from: zonedToInstant(firstDay, "00:00", timeZone),
+    to: zonedToInstant(addDays(lastDay, 1), "00:00", timeZone),
+  };
+}
+
+export function sameMonth(a: LocalDate, b: LocalDate): boolean {
+  return a.slice(0, 7) === b.slice(0, 7);
+}
+
+/** "2026-12-04" → "dezembro de 2026". */
+export function formatMonthLabel(date: LocalDate): string {
+  const [y, m] = date.split("-").map(Number) as [number, number];
+  return `${MONTHS_LONG[m - 1]} de ${y}`;
+}
