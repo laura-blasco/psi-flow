@@ -86,6 +86,7 @@ create index calendar_connections_user_idx on public.calendar_connections (user_
 create index appointment_calendar_events_queue_idx on public.appointment_calendar_events (workspace_id, next_attempt_at)
   where pending;
 create index appointment_calendar_events_appointment_idx on public.appointment_calendar_events (workspace_id, appointment_id);
+create index appointment_calendar_events_connection_idx on public.appointment_calendar_events (workspace_id, connection_id);
 
 -- -----------------------------------------------------------------------------
 -- updated_at e auditoria (só nomes de campos, nunca valores)
