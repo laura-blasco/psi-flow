@@ -13,6 +13,7 @@ import { CancelSeries } from "@/modules/agenda/cancel-series";
 import { INTERVAL_LABEL } from "@/modules/agenda/recorrencia";
 import { RepeatButton } from "@/modules/agenda/repeat-button";
 import { StatusButtons } from "@/modules/agenda/status-buttons";
+import { carregarOpcoesDePagamento } from "@/modules/contas/dados";
 import { MoverForm } from "@/modules/contas/mover-form";
 import { formatDayLabel, instantToZoned, isLocalDate, minutesBetween, todayIn } from "@/modules/agenda/time";
 import { Card } from "@/ui/card";
@@ -30,7 +31,7 @@ export default async function AtendimentoPage({ params, searchParams }: PageProp
   const { supabase, workspace } = ctx;
   const tz = workspace.timezone;
 
-  const [{ data: appt }, options, { data: contasData }] = await Promise.all([
+  const [{ data: appt }, options, pagamento] = await Promise.all([
     supabase
       .from("appointments")
       .select(
@@ -39,10 +40,10 @@ export default async function AtendimentoPage({ params, searchParams }: PageProp
       .eq("id", id)
       .maybeSingle(),
     loadFormOptions(ctx),
-    supabase.from("accounts").select("id, name").is("archived_at", null).order("name"),
+    carregarOpcoesDePagamento(supabase),
   ]);
   if (!appt) notFound();
-  const contas = contasData ?? [];
+  const contas = pagamento.contas;
   const apptDay = instantToZoned(appt.starts_at, tz).date;
   const [dayCounts, daySchedule] = await Promise.all([
     loadDayCounts(ctx, apptDay),
@@ -86,7 +87,20 @@ export default async function AtendimentoPage({ params, searchParams }: PageProp
       />
 
       <Card className="space-y-4">
-        <StatusButtons id={appt.id} status={appt.status} paid={Boolean(appt.paid_at)} payable={!appt.package_id} />
+        <StatusButtons
+          id={appt.id}
+          status={appt.status}
+          paid={Boolean(appt.paid_at)}
+          payable={!appt.package_id}
+          pagamento={{
+            opcoes: pagamento,
+            channelId: appt.channel_id,
+            accountId: appt.account_id,
+            descricao: [appt.patient?.full_name ?? appt.title, formatBRL(cents(appt.net_cents ?? 0))]
+              .filter(Boolean)
+              .join(" · "),
+          }}
+        />
         {series ? (
           <p className="text-sm text-ink-muted">
             Atendimento {INTERVAL_LABEL[series.intervalWeeks] ?? "recorrente"}

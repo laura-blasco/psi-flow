@@ -7,6 +7,7 @@ import { cents, formatBRL } from "@/lib/format/money";
 import { DayList, type AgendaRow } from "@/modules/agenda/day-list";
 import { firstStepsDone, toReceive } from "@/modules/agenda/painel";
 import { APPOINTMENT_COLUMNS } from "@/modules/agenda/queries";
+import { carregarOpcoesDePagamento } from "@/modules/contas/dados";
 import { addDays, formatDayLabel, todayIn, zonedToInstant } from "@/modules/agenda/time";
 import { Card } from "@/ui/card";
 import { cn } from "@/ui/cn";
@@ -44,7 +45,7 @@ export default async function PainelPage() {
   const today = todayIn(tz);
   const in30 = addDays(today, 30);
 
-  const [todayRes, pendingRes, offices, patients, appointments, pendingPackages] = await Promise.all([
+  const [todayRes, pendingRes, offices, patients, appointments, pendingPackages, pagamento] = await Promise.all([
     supabase
       .from("appointments")
       .select(APPOINTMENT_COLUMNS)
@@ -67,6 +68,7 @@ export default async function PainelPage() {
       .is("paid_at", null)
       .is("cancelled_at", null)
       .lte("expected_payment_on", in30),
+    carregarOpcoesDePagamento(supabase),
   ]);
 
   const todayRows: AgendaRow[] = todayRes.data ?? [];
@@ -103,7 +105,13 @@ export default async function PainelPage() {
               Agenda <ChevronRight aria-hidden className="size-4" />
             </Link>
           </div>
-          <DayList rows={todayRows} timeZone={tz} day={today} emptyText="Nenhum atendimento hoje. Aproveite!" />
+          <DayList
+            rows={todayRows}
+            timeZone={tz}
+            day={today}
+            emptyText="Nenhum atendimento hoje. Aproveite!"
+            pagamento={pagamento}
+          />
         </section>
 
         <div className="space-y-6 lg:col-span-5">

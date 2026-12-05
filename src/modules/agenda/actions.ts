@@ -543,14 +543,21 @@ export async function setAppointmentStatus(formData: FormData): Promise<void> {
   revalidate();
 }
 
-/** Um toque: marca ou desmarca como paga. */
+/** Pago agora (com a conta escolhida, se veio) ou não pago. */
+function pagamento(p: { paid: boolean; accountId: string | null }) {
+  if (!p.paid) return { paid_at: null };
+  const paid_at = new Date().toISOString();
+  return p.accountId ? { paid_at, account_id: p.accountId } : { paid_at };
+}
+
+/** Um toque: marca ou desmarca como paga (com a conta escolhida, quando há contas). */
 export async function setAppointmentPaid(formData: FormData): Promise<void> {
   const parsed = paidSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return;
   const { workspace, supabase } = await requireWorkspace();
   const { error } = await supabase
     .from("appointments")
-    .update({ paid_at: parsed.data.paid ? new Date().toISOString() : null })
+    .update(pagamento(parsed.data))
     .eq("id", parsed.data.id)
     .eq("workspace_id", workspace.id);
   if (error) dbErrorState(error, "setAppointmentPaid");

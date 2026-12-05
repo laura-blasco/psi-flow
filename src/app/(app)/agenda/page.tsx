@@ -6,6 +6,7 @@ import Link from "next/link";
 import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { cents, formatBRL } from "@/lib/format/money";
 import { activeCount, atendimentosLabel, groupByDay } from "@/modules/agenda/calendario";
+import { carregarOpcoesDePagamento } from "@/modules/contas/dados";
 import { DayList, type AgendaRow, type BusyBlock } from "@/modules/agenda/day-list";
 import { MonthCalendar } from "@/modules/agenda/month-calendar";
 import { APPOINTMENT_COLUMNS } from "@/modules/agenda/queries";
@@ -62,12 +63,15 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
   const days = weekDays(day);
   const { from, to } = isMonth ? monthGridRange(day, tz) : weekRange(day, tz);
 
-  const { data } = await supabase
-    .from("appointments")
-    .select(APPOINTMENT_COLUMNS)
-    .gte("starts_at", from.toISOString())
-    .lt("starts_at", to.toISOString())
-    .order("starts_at");
+  const [{ data }, pagamento] = await Promise.all([
+    supabase
+      .from("appointments")
+      .select(APPOINTMENT_COLUMNS)
+      .gte("starts_at", from.toISOString())
+      .lt("starts_at", to.toISOString())
+      .order("starts_at"),
+    carregarOpcoesDePagamento(supabase),
+  ]);
   const rows: AgendaRow[] = data ?? [];
 
   // Horários ocupados do Google entram aqui quando a integração estiver ligada.
@@ -189,7 +193,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
             <Plus aria-hidden className="size-4" /> Novo atendimento
           </Link>
         </div>
-        <DayList rows={dayRows} busy={dayBusy} timeZone={tz} day={day} />
+        <DayList rows={dayRows} busy={dayBusy} timeZone={tz} day={day} pagamento={pagamento} />
       </section>
 
       <p className="text-sm text-ink-muted">

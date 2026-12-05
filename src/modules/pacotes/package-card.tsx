@@ -2,6 +2,8 @@ import { CircleDollarSign } from "lucide-react";
 
 import { cents, centsToInput, formatBRL } from "@/lib/format/money";
 import { formatDayLabel, instantToZoned } from "@/modules/agenda/time";
+import { PagarComConta } from "@/modules/contas/pagar-com-conta";
+import { contaSugerida, type OpcoesDePagamento } from "@/modules/contas/sugestao";
 import { describeUsage, type PackageUsage } from "@/modules/servicos/cobranca";
 import { Card } from "@/ui/card";
 import { cn } from "@/ui/cn";
@@ -23,12 +25,14 @@ export type PackageRow = {
   cancelled_at: string | null;
   expected_payment_on: string | null;
   notes: string | null;
+  channel_id: string | null;
+  account_id: string | null;
   patient: { full_name: string } | null;
   usage: PackageUsage;
 };
 
 /** Cartão do pacote: quem, uso dos encontros, pagamento e edição. */
-export function PackageCard({ p, tz }: { p: PackageRow; tz: string }) {
+export function PackageCard({ p, tz, pagamento }: { p: PackageRow; tz: string; pagamento?: OpcoesDePagamento }) {
   const who = p.patient?.full_name ?? p.title ?? "Sem nome";
   const soldOn = instantToZoned(p.sold_at, tz).date;
   const pct = Math.min(100, Math.round((p.usage.used / Math.max(1, p.usage.total)) * 100));
@@ -75,21 +79,33 @@ export function PackageCard({ p, tz }: { p: PackageRow; tz: string }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <form action={setPackagePaid}>
-          <input type="hidden" name="id" value={p.id} />
-          <input type="hidden" name="paid" value={p.paid_at ? "false" : "true"} />
-          <button
-            type="submit"
-            aria-pressed={Boolean(p.paid_at)}
-            className={cn(
-              "inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-all",
-              p.paid_at ? "bg-brand text-on-brand shadow-inset" : "bg-surface text-ink shadow-raised-sm",
-            )}
-          >
-            <CircleDollarSign aria-hidden className="size-4" />
-            {p.paid_at ? "Pago" : "Marcar como pago"}
-          </button>
-        </form>
+        {!p.paid_at && pagamento && pagamento.contas.length > 0 ? (
+          <PagarComConta
+            action={setPackagePaid}
+            campos={{ id: p.id }}
+            contas={pagamento.contas}
+            sugerida={contaSugerida(pagamento, { channelId: p.channel_id, accountId: p.account_id })}
+            descricao={`${who} · ${formatBRL(cents(p.net_cents ?? p.price_cents))}`}
+            rotulo="Marcar como pago"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-surface px-3 text-sm font-semibold text-ink shadow-raised-sm transition-all"
+          />
+        ) : (
+          <form action={setPackagePaid}>
+            <input type="hidden" name="id" value={p.id} />
+            <input type="hidden" name="paid" value={p.paid_at ? "false" : "true"} />
+            <button
+              type="submit"
+              aria-pressed={Boolean(p.paid_at)}
+              className={cn(
+                "inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-all",
+                p.paid_at ? "bg-brand text-on-brand shadow-inset" : "bg-surface text-ink shadow-raised-sm",
+              )}
+            >
+              <CircleDollarSign aria-hidden className="size-4" />
+              {p.paid_at ? "Pago" : "Marcar como pago"}
+            </button>
+          </form>
+        )}
         <span className="text-xs text-ink-muted">
           {p.paid_at
             ? `Recebido em ${formatDayLabel(instantToZoned(p.paid_at, tz).date)}`

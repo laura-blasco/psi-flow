@@ -7,6 +7,7 @@ import { rotuloDaCategoria } from "@/modules/financeiro/lancamentos";
 import { tipoDeConta, type TipoDeConta } from "./labels";
 import { montarMovimentos } from "./movimentos";
 import type { Movimento } from "./saldos";
+import type { OpcoesDePagamento } from "./sugestao";
 
 type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -124,4 +125,23 @@ export async function descreverMovimentos(
     });
   }
   return out;
+}
+
+/** Contas ativas e a conta de cada canal, para a escolha ao marcar como pago. */
+export async function carregarOpcoesDePagamento(supabase: Supabase): Promise<OpcoesDePagamento> {
+  const [contas, canais] = await Promise.all([
+    supabase
+      .from("accounts")
+      .select("id, name, is_default")
+      .is("archived_at", null)
+      .order("is_default", { ascending: false })
+      .order("name"),
+    supabase.from("channels").select("id, account_id").not("account_id", "is", null),
+  ]);
+  const ativas = contas.data ?? [];
+  const contaDoCanal: Record<string, string> = {};
+  for (const c of canais.data ?? []) {
+    if (c.account_id && ativas.some((a) => a.id === c.account_id)) contaDoCanal[c.id] = c.account_id;
+  }
+  return { contas: ativas, contaDoCanal };
 }

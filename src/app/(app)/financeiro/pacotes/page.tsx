@@ -5,6 +5,7 @@ import Link from "next/link";
 import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { todayIn } from "@/modules/agenda/time";
 import { sellPackage } from "@/modules/pacotes/actions";
+import { carregarOpcoesDePagamento } from "@/modules/contas/dados";
 import { PackageCard } from "@/modules/pacotes/package-card";
 import { describeService, packageUsage, type MeetingStatus } from "@/modules/servicos/cobranca";
 import { Disclosure } from "@/ui/disclosure";
@@ -17,11 +18,11 @@ export const metadata: Metadata = { title: "Pacotes" };
 export default async function PacotesPage() {
   const { supabase, workspace } = await requireWorkspace();
   const tz = workspace.timezone;
-  const [{ data: rows }, { data: services }, { data: patients }, { data: channels }] = await Promise.all([
+  const [{ data: rows }, { data: services }, { data: patients }, { data: channels }, pagamento] = await Promise.all([
     supabase
       .from("packages")
       .select(
-        "id, name, kind, title, sessions_total, price_cents, net_cents, sold_at, paid_at, cancelled_at, expected_payment_on, notes, patient:patients(full_name), appointments(status)",
+        "id, name, kind, title, sessions_total, price_cents, net_cents, sold_at, paid_at, cancelled_at, expected_payment_on, notes, channel_id, account_id, patient:patients(full_name), appointments(status)",
       )
       .order("sold_at", { ascending: false })
       .limit(300),
@@ -33,6 +34,7 @@ export default async function PacotesPage() {
       .order("name"),
     supabase.from("patients").select("id, full_name").is("archived_at", null).order("full_name"),
     supabase.from("channels").select("id, name").is("archived_at", null).order("name"),
+    carregarOpcoesDePagamento(supabase),
   ]);
 
   const packages = (rows ?? []).map((p) => ({
@@ -139,7 +141,7 @@ export default async function PacotesPage() {
         <ul className="space-y-3">
           {open.map((p) => (
             <li key={p.id}>
-              <PackageCard p={p} tz={tz} />
+              <PackageCard p={p} tz={tz} pagamento={pagamento} />
             </li>
           ))}
         </ul>
@@ -153,7 +155,7 @@ export default async function PacotesPage() {
           <ul className="space-y-3">
             {closed.map((p) => (
               <li key={p.id}>
-                <PackageCard p={p} tz={tz} />
+                <PackageCard p={p} tz={tz} pagamento={pagamento} />
               </li>
             ))}
           </ul>
