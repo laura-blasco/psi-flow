@@ -21,6 +21,9 @@
   --color-brand-strong: #5e1830;
   --color-brand-soft: #f6dfe4;
   --color-on-brand: #ffffff;
+  /* "white" só aparece em véus translúcidos (bordas, hovers, vidro). Um creme
+     quente no lugar do branco puro deixa esses brilhos mais suaves. */
+  --color-white: #fff6f1;
 
   /* Acentos decorativos (nunca para texto): tirados da ilustração. */
   --color-peach: #f6cfb9;
@@ -33,11 +36,16 @@
 
   --radius-card: 1.5rem;
 
-  --shadow-raised: 8px 8px 18px rgb(176 120 108 / 0.16), -6px -6px 14px rgb(255 255 255 / 0.8);
-  --shadow-raised-sm: 3px 3px 8px rgb(176 120 108 / 0.16), -3px -3px 8px rgb(255 255 255 / 0.85);
-  --shadow-lifted: 12px 14px 28px rgb(176 120 108 / 0.22), -6px -6px 14px rgb(255 255 255 / 0.85);
-  --shadow-inset: inset 3px 3px 7px rgb(176 120 108 / 0.16), inset -3px -3px 7px rgb(255 255 255 / 0.8);
-  --shadow-brand: 0 8px 18px -6px rgb(122 31 61 / 0.45);
+  /*
+   * Relevo discreto: a luz (canto superior esquerdo) é pêssego clarinho e
+   * translúcida, não branco puro, para não formar halo brilhante em volta de
+   * cards e botões. A sombra quente faz quase todo o trabalho do relevo.
+   */
+  --shadow-raised: 6px 8px 18px rgb(176 120 108 / 0.13), -3px -3px 8px rgb(255 244 238 / 0.45);
+  --shadow-raised-sm: 2px 3px 7px rgb(176 120 108 / 0.13), -2px -2px 5px rgb(255 244 238 / 0.4);
+  --shadow-lifted: 10px 12px 26px rgb(176 120 108 / 0.17), -3px -3px 8px rgb(255 244 238 / 0.5);
+  --shadow-inset: inset 2px 2px 5px rgb(110 50 55 / 0.16), inset -2px -2px 5px rgb(255 244 238 / 0.22);
+  --shadow-brand: 0 6px 14px -6px rgb(122 31 61 / 0.32);
 
   --animate-flutuar: flutuar 5s ease-in-out infinite;
   /* backwards, não both: um transform que fica preso depois da animação vira
