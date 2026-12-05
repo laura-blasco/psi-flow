@@ -35,11 +35,14 @@ export default async function LancamentosPage({ searchParams }: PageProps<"/fina
   const hoje = todayIn(tz);
   const direcaoInicial = params.tipo === "saida" ? "out" : "in";
 
-  const [lancamentos, offices] = await Promise.all([
+  const [lancamentos, offices, accounts] = await Promise.all([
     carregarLancamentosDoMes(supabase, limites),
     supabase.from("offices").select("id, name").is("archived_at", null).order("name"),
+    supabase.from("accounts").select("id, name, is_default").is("archived_at", null).order("name"),
   ]);
   const consultorios = offices.data ?? [];
+  const contas = accounts.data ?? [];
+  const nomeDaConta = new Map(contas.map((c) => [c.id, c.name]));
   const nomeDoConsultorio = new Map(consultorios.map((o) => [o.id, o.name]));
   const totais = totaisAvulsos(lancamentos, limites);
 
@@ -63,6 +66,7 @@ export default async function LancamentosPage({ searchParams }: PageProps<"/fina
             </h2>
             <LancamentoForm
               consultorios={consultorios}
+              contas={contas}
               hoje={hoje}
               ontem={addDays(hoje, -1)}
               direcaoInicial={direcaoInicial}
@@ -103,11 +107,13 @@ export default async function LancamentosPage({ searchParams }: PageProps<"/fina
                             <ResumoDoLancamento
                               lancamento={l}
                               consultorio={l.office_id ? nomeDoConsultorio.get(l.office_id) : undefined}
+                              conta={l.account_id ? nomeDaConta.get(l.account_id) : undefined}
                             />
                           }
                         >
                           <LancamentoForm
                             consultorios={consultorios}
+                            contas={contas}
                             hoje={hoje}
                             ontem={addDays(hoje, -1)}
                             lancamento={l}
@@ -135,13 +141,22 @@ function Total({ rotulo, valor, className }: { rotulo: string; valor: string; cl
   );
 }
 
-function ResumoDoLancamento({ lancamento: l, consultorio }: { lancamento: LancamentoDaLista; consultorio?: string }) {
+function ResumoDoLancamento({
+  lancamento: l,
+  consultorio,
+  conta,
+}: {
+  lancamento: LancamentoDaLista;
+  consultorio?: string;
+  conta?: string;
+}) {
   const entrada = l.direction === "in";
   const titulo = l.description ?? rotuloDaCategoria(l.direction, l.category) ?? (entrada ? "Entrada" : "Saída");
   const detalhe = [
     entrada ? "Entrada" : "Saída",
     l.description ? rotuloDaCategoria(l.direction, l.category) : null,
     consultorio,
+    conta,
   ]
     .filter(Boolean)
     .join(" · ");

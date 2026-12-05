@@ -13,6 +13,7 @@ import { CancelSeries } from "@/modules/agenda/cancel-series";
 import { INTERVAL_LABEL } from "@/modules/agenda/recorrencia";
 import { RepeatButton } from "@/modules/agenda/repeat-button";
 import { StatusButtons } from "@/modules/agenda/status-buttons";
+import { MoverForm } from "@/modules/contas/mover-form";
 import { formatDayLabel, instantToZoned, isLocalDate, minutesBetween, todayIn } from "@/modules/agenda/time";
 import { Card } from "@/ui/card";
 import { ActionForm, SubmitButton } from "@/ui/form/action-form";
@@ -29,17 +30,19 @@ export default async function AtendimentoPage({ params, searchParams }: PageProp
   const { supabase, workspace } = ctx;
   const tz = workspace.timezone;
 
-  const [{ data: appt }, options] = await Promise.all([
+  const [{ data: appt }, options, { data: contasData }] = await Promise.all([
     supabase
       .from("appointments")
       .select(
-        "id, series_id, series:appointment_series(interval_weeks), kind, package_id, package:packages(id, name, sessions_total, paid_at), patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, status, price_cents, fee_cents, net_cents, expected_payment_on, paid_at, notes, patient:patients(full_name)",
+        "id, series_id, series:appointment_series(interval_weeks), kind, package_id, package:packages(id, name, sessions_total, paid_at), patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, status, price_cents, fee_cents, net_cents, expected_payment_on, paid_at, account_id, notes, patient:patients(full_name)",
       )
       .eq("id", id)
       .maybeSingle(),
     loadFormOptions(ctx),
+    supabase.from("accounts").select("id, name").is("archived_at", null).order("name"),
   ]);
   if (!appt) notFound();
+  const contas = contasData ?? [];
   const apptDay = instantToZoned(appt.starts_at, tz).date;
   const [dayCounts, daySchedule] = await Promise.all([
     loadDayCounts(ctx, apptDay),
@@ -128,6 +131,12 @@ export default async function AtendimentoPage({ params, searchParams }: PageProp
               </dd>
             </div>
           </dl>
+        )}
+        {appt.paid_at && !appt.package_id && contas.length > 0 && (
+          <div className="space-y-1 rounded-2xl bg-surface-sunken px-4 py-3">
+            <p className="text-xs text-ink-muted">Em qual conta o pagamento caiu</p>
+            <MoverForm origem="atendimento" id={appt.id} contaAtual={appt.account_id} contas={contas} />
+          </div>
         )}
       </Card>
 

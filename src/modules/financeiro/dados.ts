@@ -98,6 +98,8 @@ export type LancamentoDaLista = {
   category: string | null;
   description: string | null;
   office_id: string | null;
+  account_id: string | null;
+  reconciled_at: string | null;
 };
 
 /** Lançamentos avulsos com data no mês, do mais recente para o mais antigo. */
@@ -107,7 +109,7 @@ export async function carregarLancamentosDoMes(
 ): Promise<LancamentoDaLista[]> {
   const { data, error } = await supabase
     .from("cash_entries")
-    .select("id, direction, amount_cents, occurred_on, category, description, office_id")
+    .select("id, direction, amount_cents, occurred_on, category, description, office_id, account_id, reconciled_at")
     .gte("occurred_on", limites.primeiroDia)
     .lt("occurred_on", limites.primeiroDiaSeguinte)
     .order("occurred_on", { ascending: false })

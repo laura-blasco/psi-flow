@@ -11,6 +11,7 @@ import { channelSchema } from "./schemas";
 
 function revalidate() {
   revalidatePath("/ajustes/canais");
+  revalidatePath("/ajustes/contas");
   revalidatePath("/ajustes");
 }
 
@@ -25,6 +26,7 @@ export async function saveChannel(_prev: FormState, formData: FormData): Promise
     fee_bps: parsed.data.feePercent,
     fee_fixed_cents: parsed.data.feeFixed,
     payout_days: parsed.data.payoutDays,
+    account_id: parsed.data.accountId,
   };
 
   if (parsed.data.id) {

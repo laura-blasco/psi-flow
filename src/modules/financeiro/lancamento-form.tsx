@@ -13,6 +13,7 @@ import { deleteLancamento, saveLancamento } from "./lancamento-actions";
 import { CATEGORIAS, type Direcao } from "./lancamentos";
 
 type Consultorio = { id: string; name: string };
+type ContaOpcao = { id: string; name: string; is_default: boolean };
 
 /** Avisa quando a ação salvou, para limpar o que o reset nativo não limpa. */
 function AoSalvar({ onSalvo }: { onSalvo: () => void }) {
@@ -31,6 +32,7 @@ function AoSalvar({ onSalvo }: { onSalvo: () => void }) {
  */
 export function LancamentoForm({
   consultorios,
+  contas = [],
   hoje,
   ontem,
   lancamento,
@@ -38,6 +40,8 @@ export function LancamentoForm({
   autoFocus,
 }: {
   consultorios: readonly Consultorio[];
+  /** Contas ativas. Sem contas, o campo nem aparece. */
+  contas?: readonly ContaOpcao[];
   hoje: string;
   ontem: string;
   lancamento?: LancamentoDaLista;
@@ -48,6 +52,10 @@ export function LancamentoForm({
   const [direcao, setDirecao] = useState<Direcao>(lancamento?.direction ?? direcaoInicial);
   const [categoria, setCategoria] = useState<string | null>(lancamento?.category ?? null);
   const [data, setData] = useState(lancamento?.occurred_on ?? hoje);
+  const contaPadrao = contas.find((c) => c.is_default)?.id ?? "";
+  // Lançamento novo começa na conta padrão; um antigo mantém a dele (mesmo arquivada).
+  const contaInicial = lancamento ? (lancamento.account_id ?? "") : contaPadrao;
+  const contaArquivada = Boolean(contaInicial) && !contas.some((c) => c.id === contaInicial);
 
   function trocarDirecao(d: Direcao) {
     setDirecao(d);
@@ -120,6 +128,23 @@ export function LancamentoForm({
             </div>
           </div>
         </div>
+
+        {contas.length > 0 && (
+          <FormSelect
+            id={`${prefixo}-conta`}
+            label={direcao === "in" ? "Entrou na conta" : "Saiu da conta"}
+            name="accountId"
+            defaultValue={contaInicial}
+            options={[
+              { value: "", label: "Sem conta" },
+              ...contas.map((c) => ({ value: c.id, label: c.name })),
+              ...(contaArquivada ? [{ value: contaInicial, label: "Conta arquivada" }] : []),
+            ]}
+          />
+        )}
+        {contas.length === 0 && lancamento?.account_id && (
+          <input type="hidden" name="accountId" value={lancamento.account_id} />
+        )}
 
         <fieldset>
           <legend className="mb-1.5 block text-sm font-semibold text-ink">

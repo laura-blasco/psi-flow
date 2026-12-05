@@ -1,4 +1,13 @@
-import { ArrowDownLeft, ArrowUpRight, Calculator, ChevronRight, ListOrdered, Package, PiggyBank } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Calculator,
+  ChevronRight,
+  Landmark,
+  ListOrdered,
+  Package,
+  PiggyBank,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -27,12 +36,14 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
   const mes = parseMes(params.mes) ?? atual;
   const limites = limitesDoMes(mes, workspace.timezone);
 
-  const [custosFixos, atendimentos, pacotes, lancamentos] = await Promise.all([
+  const [custosFixos, atendimentos, pacotes, lancamentos, contas] = await Promise.all([
     carregarCustosPrevistos(supabase),
     carregarEntradasDoMes(supabase, limites),
     carregarPacotesDoMes(supabase, limites),
     carregarLancamentosDoMes(supabase, limites),
+    supabase.from("accounts").select("id", { count: "exact", head: true }).is("archived_at", null),
   ]);
+  const temContas = (contas.count ?? 0) > 0;
   const saidas = saidasDoMes(lancamentos, limites);
   const custos = custosComSaidas(custosFixos, saidas);
   const entradas = entradasDoMes(atendimentos, limites, pacotes, { lancamentos, hoje: todayIn(workspace.timezone) });
@@ -81,6 +92,22 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
         </div>
         <div className="min-w-0 space-y-6 lg:col-span-5">
           <CartaoEntradas entradas={temEntradas ? entradas : null} />
+          <Link href={`/financeiro/contas?${mesNaUrl}`} className="block rounded-card">
+            <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                <Landmark aria-hidden className="size-5" />
+              </span>
+              <span className="flex-1 space-y-1">
+                <span className="block font-semibold">Contas e conciliação</span>
+                <span className="block text-sm text-ink-muted">
+                  {temContas
+                    ? "Saldo de cada banco e caixa, e o que já foi conferido no extrato."
+                    : "Opcional: saiba em qual banco cada pagamento caiu e confira com o extrato."}
+                </span>
+              </span>
+              <ChevronRight aria-hidden className="size-5 text-ink-muted" />
+            </Card>
+          </Link>
           <Link href="/financeiro/pacotes" className="block rounded-card">
             <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">

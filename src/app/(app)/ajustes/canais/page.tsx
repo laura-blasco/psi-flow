@@ -18,10 +18,11 @@ const KIND_OPTIONS = Object.entries(CHANNEL_KIND_LABEL).map(([value, label]) => 
 
 type Channel = Pick<
   Tables<"channels">,
-  "id" | "name" | "kind" | "fee_bps" | "fee_fixed_cents" | "payout_days" | "archived_at"
+  "id" | "name" | "kind" | "fee_bps" | "fee_fixed_cents" | "payout_days" | "archived_at" | "account_id"
 >;
+type ContaOpcao = { id: string; name: string };
 
-function ChannelForm({ channel }: { channel?: Channel }) {
+function ChannelForm({ channel, contas }: { channel?: Channel; contas: readonly ContaOpcao[] }) {
   const prefix = channel ? `canal-${channel.id}` : "novo-canal";
   return (
     <ActionForm action={saveChannel} resetOnSuccess={!channel} className="space-y-4">
@@ -68,6 +69,17 @@ function ChannelForm({ channel }: { channel?: Channel }) {
         hint="Quantos dias depois do atendimento o dinheiro cai na conta."
         defaultValue={channel?.payout_days ?? ""}
       />
+      {contas.length > 0 ? (
+        <FormSelect
+          id={`${prefix}-conta`}
+          label="Repasse cai na conta (opcional)"
+          name="accountId"
+          defaultValue={channel?.account_id ?? ""}
+          options={[{ value: "", label: "Conta padrão" }, ...contas.map((c) => ({ value: c.id, label: c.name }))]}
+        />
+      ) : (
+        channel?.account_id && <input type="hidden" name="accountId" value={channel.account_id} />
+      )}
       <SubmitButton className="w-full sm:w-auto">{channel ? "Salvar canal" : "Adicionar canal"}</SubmitButton>
     </ActionForm>
   );
@@ -82,7 +94,8 @@ function describeFees(channel: Channel): string {
   return `${fees} · ${payout}`;
 }
 
-function ChannelItem({ channel }: { channel: Channel }) {
+function ChannelItem({ channel, contas }: { channel: Channel; contas: readonly ContaOpcao[] }) {
+  const conta = contas.find((c) => c.id === channel.account_id);
   return (
     <Disclosure
       summary={
@@ -90,12 +103,13 @@ function ChannelItem({ channel }: { channel: Channel }) {
           <span className="block truncate font-semibold">{channel.name}</span>
           <span className="block text-xs text-ink-muted">
             {CHANNEL_KIND_LABEL[channel.kind]} · {describeFees(channel)}
+            {conta && ` · cai em ${conta.name}`}
           </span>
         </span>
       }
     >
       <div className="space-y-4">
-        <ChannelForm channel={channel} />
+        <ChannelForm channel={channel} contas={contas} />
         <ArchiveButton
           id={channel.id}
           archived={Boolean(channel.archived_at)}
@@ -109,10 +123,14 @@ function ChannelItem({ channel }: { channel: Channel }) {
 
 export default async function CanaisPage() {
   const { supabase } = await requireWorkspace();
-  const { data } = await supabase
-    .from("channels")
-    .select("id, name, kind, fee_bps, fee_fixed_cents, payout_days, archived_at")
-    .order("name");
+  const [{ data }, { data: contasData }] = await Promise.all([
+    supabase
+      .from("channels")
+      .select("id, name, kind, fee_bps, fee_fixed_cents, payout_days, archived_at, account_id")
+      .order("name"),
+    supabase.from("accounts").select("id, name").is("archived_at", null).order("name"),
+  ]);
+  const contas = contasData ?? [];
   const active = (data ?? []).filter((c) => !c.archived_at);
   const archived = (data ?? []).filter((c) => c.archived_at);
 
@@ -128,7 +146,7 @@ export default async function CanaisPage() {
         <ul className="space-y-3">
           {active.map((channel) => (
             <li key={channel.id}>
-              <ChannelItem channel={channel} />
+              <ChannelItem channel={channel} contas={contas} />
             </li>
           ))}
         </ul>
@@ -139,7 +157,7 @@ export default async function CanaisPage() {
             </span>
           }
         >
-          <ChannelForm />
+          <ChannelForm contas={contas} />
         </Disclosure>
       </section>
 
@@ -151,7 +169,7 @@ export default async function CanaisPage() {
           <ul className="space-y-3">
             {archived.map((channel) => (
               <li key={channel.id}>
-                <ChannelItem channel={channel} />
+                <ChannelItem channel={channel} contas={contas} />
               </li>
             ))}
           </ul>
