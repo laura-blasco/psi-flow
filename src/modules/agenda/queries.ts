@@ -6,7 +6,17 @@ import { packageUsage, type MeetingStatus } from "@/modules/servicos/cobranca";
 
 import type { FormOptions, PackageOption } from "./appointment-form";
 import { groupByDay, occupiesAgenda } from "./calendario";
-import { addMonths, startOfMonth, startOfWeek, zonedToInstant, type LocalDate } from "./time";
+import { clampToDay, timeToMinutes, type DaySchedule } from "./horarios-do-dia";
+import {
+  addDays,
+  addMonths,
+  instantToZoned,
+  startOfMonth,
+  startOfWeek,
+  todayIn,
+  zonedToInstant,
+  type LocalDate,
+} from "./time";
 
 type Ctx = Awaited<ReturnType<typeof requireWorkspace>>;
 
@@ -125,4 +135,37 @@ export async function loadDayCounts(
   const counts: Record<LocalDate, number> = {};
   for (const [d, rows] of groupByDay((data ?? []).filter(occupiesAgenda), tz)) counts[d] = rows.length;
   return counts;
+}
+
+/**
+ * Atendimentos (não cancelados) do dia, para a linha do tempo da marcação:
+ * horário, quem, consultório e o que disputa (consulta ou sublocação).
+ */
+export async function loadDaySchedule({ supabase, workspace }: Ctx, day: LocalDate): Promise<DaySchedule> {
+  const tz = workspace.timezone;
+  const from = zonedToInstant(day, "00:00", tz);
+  const to = zonedToInstant(addDays(day, 1), "00:00", tz);
+  const { data, error } = await supabase
+    .from("appointments")
+    .select("id, starts_at, ends_at, kind, office_id, title, patient:patients(full_name), office:offices(name)")
+    .eq("workspace_id", workspace.id)
+    .neq("status", "cancelled")
+    .lt("starts_at", to.toISOString())
+    .gt("ends_at", from.toISOString())
+    .order("starts_at")
+    .limit(200);
+  if (error) throw new Error("Não foi possível carregar os horários do dia.");
+  const now = new Date();
+  return {
+    date: day,
+    nowMinutes: todayIn(tz, now) === day ? timeToMinutes(instantToZoned(now, tz).time) : null,
+    items: (data ?? []).map((r) => ({
+      id: r.id,
+      ...clampToDay(day, instantToZoned(r.starts_at, tz), instantToZoned(r.ends_at, tz)),
+      kind: r.kind,
+      officeId: r.office_id,
+      label: r.patient?.full_name ?? r.title ?? "Atendimento",
+      office: r.office?.name ?? null,
+    })),
+  };
 }

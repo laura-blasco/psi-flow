@@ -1,15 +1,17 @@
 "use client";
 
 import { Building2, MonitorSmartphone, Repeat } from "lucide-react";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import { centsToInput, formatBRL, parseBRL, cents } from "@/lib/format/money";
 import { ActionForm, FormField, FormSelect, FormTextArea, SubmitButton, useFormCtx } from "@/ui/form/action-form";
 import { cn } from "@/ui/cn";
 import { Segmented } from "@/ui/segmented";
 
-import { saveAppointment } from "./actions";
+import { fetchDaySchedule, saveAppointment } from "./actions";
 import { DatePickerCalendar } from "./date-picker";
+import { DaySlots } from "./day-slots";
+import type { DaySchedule } from "./horarios-do-dia";
 import { appointmentNet } from "./money";
 import { findSamePatient } from "./paciente-rapida";
 import { parseSessions, suggestedRepeatCount } from "./pacote-marcacao";
@@ -94,16 +96,19 @@ export function AppointmentForm({
   initial,
   today,
   dayCounts,
+  daySchedule,
 }: {
   options: FormOptions;
   initial: FormInitial;
   today: string;
   /** Atendimentos por dia, para o calendário (só os meses próximos). */
   dayCounts?: Record<string, number>;
+  /** Horários do dia inicial (os outros dias carregam ao escolher). */
+  daySchedule?: DaySchedule;
 }) {
   return (
     <ActionForm action={saveAppointment} className="space-y-5">
-      <Fields options={options} initial={initial} today={today} dayCounts={dayCounts} />
+      <Fields options={options} initial={initial} today={today} dayCounts={dayCounts} daySchedule={daySchedule} />
     </ActionForm>
   );
 }
@@ -115,11 +120,13 @@ function Fields({
   initial,
   today,
   dayCounts,
+  daySchedule,
 }: {
   options: FormOptions;
   initial: FormInitial;
   today: string;
   dayCounts?: Record<string, number>;
+  daySchedule?: DaySchedule;
 }) {
   const { state } = useFormCtx();
   // Ao abrir já com um serviço de pacote (paciente de costume), pré-preenche igual à troca de serviço.
@@ -145,6 +152,21 @@ function Fields({
   const [packageId, setPackageId] = useState(start.packageId);
   const [sessions, setSessions] = useState(start.sessions);
   const [duration, setDuration] = useState(initial.durationMinutes);
+  // Horários por dia já carregados (o dia inicial vem do servidor).
+  const [schedules, setSchedules] = useState<Record<string, DaySchedule | null>>(
+    daySchedule ? { [daySchedule.date]: daySchedule } : {},
+  );
+  const [loadingDay, startLoadingDay] = useTransition();
+
+  /** Troca o dia (calendário ou digitação) e busca os horários dele. */
+  function changeDate(value: string) {
+    setDate(value);
+    if (!isLocalDate(value) || value in schedules) return;
+    startLoadingDay(async () => {
+      const result = await fetchDaySchedule(value).catch(() => null);
+      setSchedules((s) => ({ ...s, [value]: result }));
+    });
+  }
 
   const service = options.services.find((s) => s.id === serviceId);
   const isRental = kind === "room_rental";
@@ -445,7 +467,7 @@ function Fields({
             type="date"
             required
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => changeDate(e.target.value)}
           />
           <FormField
             label="Horário"
@@ -457,13 +479,28 @@ function Fields({
             onChange={(e) => setTime(e.target.value)}
           />
         </div>
-        <DatePickerCalendar
-          value={date}
-          onChange={setDate}
-          today={today}
-          dayCounts={dayCounts}
-          planned={plannedDates?.slice(1) ?? []}
-        />
+        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+          <DatePickerCalendar
+            value={date}
+            onChange={changeDate}
+            today={today}
+            dayCounts={dayCounts}
+            planned={plannedDates?.slice(1) ?? []}
+          />
+          {isLocalDate(date) && (
+            <DaySlots
+              schedule={schedules[date] ?? undefined}
+              loading={loadingDay && !(date in schedules)}
+              failed={date in schedules && schedules[date] === null}
+              time={time}
+              durationMinutes={Number.isInteger(minutes) && minutes > 0 ? minutes : (service?.durationMinutes ?? 50)}
+              space={{ kind, office_id: officeId || null }}
+              ignoreId={initial.id}
+              repeating={Boolean(plannedDates && plannedDates.length > 1)}
+              onPick={setTime}
+            />
+          )}
+        </div>
       </fieldset>
 
       {!isEditing && (

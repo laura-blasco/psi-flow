@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { NOT_FOUND_STATE, dbErrorState, saved } from "@/lib/forms/action-result";
@@ -9,10 +10,20 @@ import { formDataToObject, toFieldErrors, uuid, type FormState } from "@/lib/for
 
 import { suggestedPrice, type PricedService, type ServicePricing } from "@/modules/servicos/cobranca";
 
+import type { DaySchedule } from "./horarios-do-dia";
 import { packageFit, packageFitMessage } from "./pacote-marcacao";
+import { loadDaySchedule } from "./queries";
 import { competes, findClashes, recurrenceDates, shiftDate, type BookingSpace, type Recurrence } from "./recorrencia";
 import { appointmentSchema, idSchema, paidSchema, statusSchema } from "./schemas";
-import { addDays, formatDayLabel, instantToZoned, minutesBetween, zonedToInstant, type LocalDate } from "./time";
+import {
+  addDays,
+  formatDayLabel,
+  instantToZoned,
+  isLocalDate,
+  minutesBetween,
+  zonedToInstant,
+  type LocalDate,
+} from "./time";
 
 const DEFAULT_DURATION = 50;
 
@@ -350,6 +361,23 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
   revalidate();
   const aviso = seriesId ? "serie" : "marcada";
   redirect(`/agenda?dia=${input.date}&aviso=${createdPatientId ? `${aviso}-paciente` : aviso}`);
+}
+
+const dayScheduleSchema = z.string().refine(isLocalDate);
+
+/**
+ * Horários de um dia para a linha do tempo da marcação (ao trocar de dia no
+ * formulário). Só leitura; a RLS limita ao espaço da usuária. null = falhou.
+ */
+export async function fetchDaySchedule(day: string): Promise<DaySchedule | null> {
+  const parsed = dayScheduleSchema.safeParse(day);
+  if (!parsed.success) return null;
+  const ctx = await requireWorkspace();
+  try {
+    return await loadDaySchedule(ctx, parsed.data);
+  } catch {
+    return null;
+  }
 }
 
 type Supabase = Awaited<ReturnType<typeof requireWorkspace>>["supabase"];

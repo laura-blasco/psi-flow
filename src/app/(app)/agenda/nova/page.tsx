@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { centsToInput } from "@/lib/format/money";
 import { AppointmentForm, type FormInitial } from "@/modules/agenda/appointment-form";
-import { loadDayCounts, loadFormOptions } from "@/modules/agenda/queries";
+import { loadDayCounts, loadDaySchedule, loadFormOptions } from "@/modules/agenda/queries";
 import { KeyboardShortcuts } from "@/modules/agenda/shortcuts";
 import {
   addDays,
@@ -34,9 +34,10 @@ export default async function NovoAtendimentoPage({ searchParams }: PageProps<"/
   const copyParam =
     typeof params.copiar === "string" && z.uuid().safeParse(params.copiar).success ? params.copiar : null;
 
-  const [options, dayCounts, { data: dayRows }, { data: source }] = await Promise.all([
+  const [options, dayCounts, daySchedule, { data: dayRows }, { data: source }] = await Promise.all([
     loadFormOptions(ctx),
     loadDayCounts(ctx, day),
+    loadDaySchedule(ctx, day).catch(() => undefined),
     supabase
       .from("appointments")
       .select("ends_at")
@@ -127,7 +128,13 @@ export default async function NovoAtendimentoPage({ searchParams }: PageProps<"/
       )}
 
       <Card>
-        <AppointmentForm options={options} initial={initial} today={today} dayCounts={dayCounts} />
+        <AppointmentForm
+          options={options}
+          initial={initial}
+          today={today}
+          dayCounts={dayCounts}
+          daySchedule={daySchedule}
+        />
       </Card>
     </div>
   );
