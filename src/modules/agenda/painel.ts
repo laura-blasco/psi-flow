@@ -10,17 +10,18 @@ type Row = {
 /**
  * Quanto falta receber: consultas não canceladas e não pagas, separadas em
  * "já deveria ter entrado" (previsão até hoje) e "nos próximos 30 dias".
- * Agendadas no futuro contam pela previsão, mas só as realizadas ou faltas
- * já vencidas entram como atrasadas.
+ * Só realizadas com previsão vencida entram como atrasadas; agendadas contam
+ * pela previsão. Faltas só contam se pagas, e aí já não estão pendentes.
  */
 export function toReceive(rows: ReadonlyArray<Row>, today: string, in30: string) {
   let overdue = 0;
   let overdueCount = 0;
   let upcoming = 0;
   for (const r of rows) {
-    if (r.paid_at || r.status === "cancelled" || !r.expected_payment_on) continue;
+    // Falta e cancelada não entram como "a receber" (regra do Financeiro).
+    if (r.paid_at || r.status === "cancelled" || r.status === "no_show" || !r.expected_payment_on) continue;
     const net = r.net_cents ?? 0;
-    if (r.expected_payment_on <= today && r.status !== "scheduled") {
+    if (r.expected_payment_on <= today && r.status === "done") {
       overdue += net;
       overdueCount += 1;
     } else if (r.expected_payment_on <= in30) {

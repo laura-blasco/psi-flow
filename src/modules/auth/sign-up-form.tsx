@@ -78,7 +78,10 @@ export function SignUpForm() {
         </Button>
         <p className="text-center text-sm text-ink-muted">
           Já tem conta?{" "}
-          <Link href="/entrar" className="font-semibold text-brand underline-offset-4 hover:underline">
+          <Link
+            href="/entrar"
+            className="-my-3 inline-block py-3 font-semibold text-brand underline-offset-4 hover:underline"
+          >
             Entrar
           </Link>
         </p>

@@ -58,7 +58,10 @@ export function SignInForm({ voltar, notice }: { voltar?: string; notice?: strin
         </Button>
         <p className="text-center text-sm text-ink-muted">
           Ainda não tem conta?{" "}
-          <Link href="/criar-conta" className="font-semibold text-brand underline-offset-4 hover:underline">
+          <Link
+            href="/criar-conta"
+            className="-my-3 inline-block py-3 font-semibold text-brand underline-offset-4 hover:underline"
+          >
             Criar conta
           </Link>
         </p>

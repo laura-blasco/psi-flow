@@ -12,6 +12,8 @@ import { mesParaTexto, rotuloDoMes, somarMeses, type Mes } from "./mes";
 import type { ResumoDoMes } from "./resumo";
 
 const sessoes = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "sessão" : "sessões"}`;
+/** "1 sessão feita", "2 sessões feitas": o adjetivo concorda com a quantidade. */
+const sessoesCom = (n: number, singular: string, plural: string) => `${sessoes(n)} ${n === 1 ? singular : plural}`;
 
 /** Valor com sinal: negativos em laranja de alerta (bordô é a marca, não erro). */
 function Saldo({ valor, className }: { valor: Cents; className?: string }) {
@@ -92,7 +94,10 @@ export function CartaoEntradas({ entradas }: { entradas: EntradasDoMes | null })
         {entradas === null ? (
           <p className="text-sm text-ink-muted">
             As entradas aparecem aqui assim que você marcar atendimentos na{" "}
-            <Link href="/agenda" className="font-semibold text-brand underline-offset-4 hover:underline">
+            <Link
+              href="/agenda"
+              className="-my-3 inline-block py-3 font-semibold text-brand underline-offset-4 hover:underline"
+            >
               agenda
             </Link>
             .
@@ -102,20 +107,20 @@ export function CartaoEntradas({ entradas }: { entradas: EntradasDoMes | null })
             <dl className="space-y-3 text-sm">
               <Entrada
                 rotulo="Previsto"
-                detalhe={`${sessoes(entradas.previsto.quantidade)} agendadas ou feitas`}
+                detalhe={sessoesCom(entradas.previsto.quantidade, "agendada ou feita", "agendadas ou feitas")}
                 valor={entradas.previsto.liquido}
                 bruto={entradas.previsto.bruto}
               />
               <Entrada
                 rotulo="Realizado"
-                detalhe={`${sessoes(entradas.realizado.quantidade)} feitas`}
+                detalhe={sessoesCom(entradas.realizado.quantidade, "feita", "feitas")}
                 valor={entradas.realizado.liquido}
                 bruto={entradas.realizado.bruto}
               />
               <Entrada rotulo="Recebido" detalhe="Marcado como pago neste mês" valor={entradas.recebido.liquido} />
               <Entrada
                 rotulo="A receber"
-                detalhe={`${sessoes(entradas.aReceber.quantidade)} feitas e ainda não pagas`}
+                detalhe={sessoesCom(entradas.aReceber.quantidade, "feita e ainda não paga", "feitas e ainda não pagas")}
                 valor={entradas.aReceber.liquido}
               />
             </dl>

@@ -8,7 +8,7 @@ import { NOT_FOUND_STATE, dbErrorState, saved } from "@/lib/forms/action-result"
 import { formDataToObject, toFieldErrors, uuid, type FormState } from "@/lib/forms/form-state";
 
 import { appointmentSchema, paidSchema, statusSchema } from "./schemas";
-import { zonedToInstant } from "./time";
+import { instantToZoned, zonedToInstant } from "./time";
 
 const DEFAULT_DURATION = 50;
 
@@ -66,6 +66,34 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
   const startsAt = zonedToInstant(input.date, input.time, workspace.timezone);
   const endsAt = new Date(startsAt.getTime() + duration * 60_000);
 
+  // Horário que bate com outra consulta: avisa uma vez; tocar de novo confirma.
+  // A chave muda se o dia, a hora ou a duração mudarem, e aí confere de novo.
+  const conflictKey = `${input.date}T${input.time}+${duration}`;
+  if (raw.confirmarConflito !== conflictKey) {
+    let clashQuery = supabase
+      .from("appointments")
+      .select("starts_at, ends_at")
+      .eq("workspace_id", workspace.id)
+      .neq("status", "cancelled")
+      .lt("starts_at", endsAt.toISOString())
+      .gt("ends_at", startsAt.toISOString())
+      .order("starts_at")
+      .limit(1);
+    if (input.id) clashQuery = clashQuery.neq("id", input.id);
+    const { data: clash } = await clashQuery;
+    const first = clash?.[0];
+    if (first) {
+      const from = instantToZoned(first.starts_at, workspace.timezone).time;
+      const to = instantToZoned(first.ends_at, workspace.timezone).time;
+      return {
+        fieldErrors: {
+          form: `Este horário bate com outra consulta (${from}–${to}). Toque de novo para marcar mesmo assim.`,
+        },
+        values: { ...raw, confirmarConflito: conflictKey },
+      };
+    }
+  }
+
   const row = {
     patient_id: input.patientId,
     title: input.title,
@@ -105,7 +133,7 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
   const { error } = await supabase.from("appointments").insert({ ...row, ...channelTerms, workspace_id: workspace.id });
   if (error) return dbErrorState(error, "saveAppointment");
   revalidate();
-  redirect(`/agenda?dia=${input.date}&marcada=1`);
+  redirect(`/agenda?dia=${input.date}&aviso=marcada`);
 }
 
 /** Um toque: realizada, falta, cancelada ou de volta para agendada. */
@@ -152,5 +180,5 @@ export async function deleteAppointment(_prev: FormState, formData: FormData): P
   if (error) return dbErrorState(error, "deleteAppointment");
   if (!data.length) return { error: "Cancele a consulta antes de apagar." };
   revalidate();
-  redirect(/^\d{4}-\d{2}-\d{2}$/.test(back) ? `/agenda?dia=${back}` : "/agenda");
+  redirect(/^\d{4}-\d{2}-\d{2}$/.test(back) ? `/agenda?dia=${back}&aviso=apagada` : "/agenda?aviso=apagada");
 }

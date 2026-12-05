@@ -40,8 +40,13 @@ export default async function NovaConsultaPage({ searchParams }: PageProps<"/age
   const pick = <T extends { id: string }>(list: T[], id: string | null | undefined) =>
     id && list.some((x) => x.id === id) ? id : list.length === 1 ? list[0]!.id : "";
 
-  const serviceId = pick(options.services, last?.serviceId);
-  const officeId = pick(options.offices, last?.officeId);
+  // Sem paciente escolhida, não chuta o serviço (consulta avulsa costuma ser outra coisa).
+  const serviceId = patientId ? pick(options.services, last?.serviceId) : "";
+  // Consultório: o último usado; senão a sala presencial de costume; senão o virtual.
+  const officeId =
+    pick(options.offices, last?.officeId) ||
+    options.defaultInPersonOfficeId ||
+    (options.offices.find((o) => o.virtual)?.id ?? "");
   const channelId = pick(options.channels, last?.channelId);
   const office = options.offices.find((o) => o.id === officeId);
 

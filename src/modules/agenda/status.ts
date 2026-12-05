@@ -15,9 +15,12 @@ export const MODALITY_LABEL: Record<AppointmentModality, string> = {
   online: "Online",
 };
 
-/** Consulta que ainda conta como receita prevista (falta pode ser cobrada; cancelada não). */
-export function countsAsRevenue(status: AppointmentStatus): boolean {
-  return status !== "cancelled";
+/**
+ * Consulta que conta como receita prevista. Mesma regra do Financeiro:
+ * agendada ou realizada conta; falta ou cancelada só se foi paga.
+ */
+export function countsAsRevenue(status: AppointmentStatus, paid: boolean): boolean {
+  return status === "scheduled" || status === "done" || paid;
 }
 
 /** Resumo da semana mostrado no topo da agenda. */
@@ -33,7 +36,7 @@ export function weekSummary(
   let net = 0;
   let received = 0;
   for (const r of rows) {
-    if (!countsAsRevenue(r.status)) continue;
+    if (!countsAsRevenue(r.status, r.paid_at !== null)) continue;
     count += 1;
     net += r.net_cents ?? 0;
     if (r.paid_at) received += r.net_cents ?? 0;

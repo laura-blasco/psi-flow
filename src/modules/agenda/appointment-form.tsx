@@ -16,6 +16,8 @@ export type FormOptions = {
   services: { id: string; name: string; priceCents: number; durationMinutes: number }[];
   offices: { id: string; name: string; virtual: boolean }[];
   channels: { id: string; name: string; feeBps: number; feeFixedCents: number; payoutDays: number }[];
+  /** Consultório presencial sugerido ao trocar para "Presencial" (último usado ou a única sala). */
+  defaultInPersonOfficeId: string | null;
   /** Serviço/consultório/canal da última consulta de cada paciente: marcar de novo é um toque. */
   lastByPatient: Record<string, { serviceId: string | null; officeId: string | null; channelId: string | null }>;
 };
@@ -68,6 +70,19 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
     if (last.serviceId && options.services.some((s) => s.id === last.serviceId)) chooseService(last.serviceId);
     if (last.officeId && options.offices.some((o) => o.id === last.officeId)) chooseOffice(last.officeId);
     if (last.channelId && options.channels.some((c) => c.id === last.channelId)) setChannelId(last.channelId);
+  }
+
+  /** Online usa o consultório virtual; presencial volta para a sala de costume. */
+  function chooseModality(value: AppointmentModality) {
+    setModality(value);
+    const current = options.offices.find((o) => o.id === officeId);
+    if (value === "online" && !current?.virtual) {
+      const virtual = options.offices.find((o) => o.virtual);
+      if (virtual) setOfficeId(virtual.id);
+    }
+    if (value === "in_person" && (!current || current.virtual)) {
+      setOfficeId(options.defaultInPersonOfficeId ?? "");
+    }
   }
 
   function chooseService(id: string) {
@@ -147,7 +162,7 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
               key={value}
               type="button"
               aria-pressed={modality === value}
-              onClick={() => setModality(value)}
+              onClick={() => chooseModality(value)}
               className={cn(
                 "flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all",
                 modality === value
@@ -179,7 +194,7 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
           value={channelId}
           onChange={(e) => setChannelId(e.target.value)}
           options={[
-            { value: "", label: "Particular, sem taxa" },
+            { value: "", label: "Não informar" },
             ...options.channels.map((c) => ({ value: c.id, label: c.name })),
           ]}
         />
@@ -222,10 +237,15 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
         placeholder="Só o administrativo. Nada de prontuário aqui."
       />
 
-      {state.fieldErrors?.form && <p className="text-sm text-danger">{state.fieldErrors.form}</p>}
+      <input type="hidden" name="confirmarConflito" value={state.values?.confirmarConflito ?? ""} />
+      {state.fieldErrors?.form && (
+        <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
+          {state.fieldErrors.form}
+        </p>
+      )}
 
       <SubmitButton className="w-full" pendingText="Salvando…">
-        {isEditing ? "Salvar alterações" : "Marcar consulta"}
+        {state.values?.confirmarConflito ? "Marcar mesmo assim" : isEditing ? "Salvar alterações" : "Marcar consulta"}
       </SubmitButton>
     </>
   );

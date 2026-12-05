@@ -1,10 +1,10 @@
 "use client";
 
-import { CheckCircle2 } from "lucide-react";
 import {
   createContext,
   startTransition,
   useActionState,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -19,6 +19,7 @@ import { cn } from "../cn";
 import { Field } from "../field";
 import { Select } from "../select";
 import { TextArea } from "../textarea";
+import { showToast } from "../toast";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
@@ -45,7 +46,17 @@ export function ActionForm({
   className,
   ...props
 }: ActionFormProps) {
-  const [state, formAction, pending] = useActionState(action, {});
+  // O aviso de sucesso vai para a área global de avisos: assim aparece mesmo
+  // quando a lista se reorganiza e este formulário é desmontado.
+  const withToast = useCallback(
+    async (prev: FormState, data: FormData) => {
+      const next = await action(prev, data);
+      if (showSuccess && next.savedAt && next.message) showToast(next.message);
+      return next;
+    },
+    [action, showSuccess],
+  );
+  const [state, formAction, pending] = useActionState(withToast, {});
   const ref = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -72,16 +83,6 @@ export function ActionForm({
           </p>
         )}
         {children}
-        {showSuccess && state.savedAt && state.message && !pending && (
-          <p
-            key={state.savedAt}
-            role="status"
-            className="mt-3 flex items-center gap-2 text-sm font-medium text-positive motion-safe:animate-surgir"
-          >
-            <CheckCircle2 aria-hidden className="size-4 motion-safe:animate-pulinho" />
-            {state.message}
-          </p>
-        )}
       </FormCtx.Provider>
     </form>
   );

@@ -5,6 +5,7 @@ import { signOut } from "@/modules/auth/actions";
 import { CalmIllustration } from "../brand/calm-illustration";
 import { Logo } from "../brand/logo";
 import { SoftBackdrop } from "../brand/soft-backdrop";
+import { Toaster } from "../toast";
 import { BottomNav, SideNav } from "./nav";
 
 export function AppShell({ userName, children }: { userName: string; children: React.ReactNode }) {
@@ -65,6 +66,7 @@ export function AppShell({ userName, children }: { userName: string; children: R
       </div>
 
       <BottomNav />
+      <Toaster />
     </div>
   );
 }
