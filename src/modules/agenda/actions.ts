@@ -139,8 +139,12 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     if (error) return dbErrorState(error, "saveAppointment");
     createdPatientId = patient.id;
   }
+  // O RLS só deixa apagar paciente arquivada: arquiva e então apaga.
   const undoPatient = async () => {
-    if (createdPatientId) await supabase.from("patients").delete().eq("id", createdPatientId);
+    if (!createdPatientId) return;
+    const archivedAt = new Date().toISOString();
+    await supabase.from("patients").update({ archived_at: archivedAt }).eq("id", createdPatientId);
+    await supabase.from("patients").delete().eq("id", createdPatientId);
   };
 
   const fields = {
