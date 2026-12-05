@@ -7,7 +7,7 @@ import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { cents, centsToInput, formatBRL } from "@/lib/format/money";
 import { deleteAppointment } from "@/modules/agenda/actions";
 import { AppointmentForm } from "@/modules/agenda/appointment-form";
-import { loadDayCounts, loadFormOptions } from "@/modules/agenda/queries";
+import { loadDayCounts, loadDaySchedule, loadFormOptions } from "@/modules/agenda/queries";
 import { STATUS_LABEL } from "@/modules/agenda/status";
 import { CancelSeries } from "@/modules/agenda/cancel-series";
 import { INTERVAL_LABEL } from "@/modules/agenda/recorrencia";
@@ -40,7 +40,11 @@ export default async function AtendimentoPage({ params, searchParams }: PageProp
     loadFormOptions(ctx),
   ]);
   if (!appt) notFound();
-  const dayCounts = await loadDayCounts(ctx, instantToZoned(appt.starts_at, tz).date);
+  const apptDay = instantToZoned(appt.starts_at, tz).date;
+  const [dayCounts, daySchedule] = await Promise.all([
+    loadDayCounts(ctx, apptDay),
+    loadDaySchedule(ctx, apptDay).catch(() => undefined),
+  ]);
 
   // Quantos atendimentos agendados da mesma série vêm depois deste.
   const { count: followingCount } = appt.series_id
@@ -133,6 +137,7 @@ export default async function AtendimentoPage({ params, searchParams }: PageProp
           options={formOptions}
           today={todayIn(tz)}
           dayCounts={dayCounts}
+          daySchedule={daySchedule}
           initial={{
             id: appt.id,
             patientId: appt.patient_id ?? "",
