@@ -29,6 +29,15 @@ describe("redirecionamento seguro", () => {
     ["https://malicioso.com", "/painel"],
     ["//malicioso.com", "/painel"],
     ["/\\malicioso.com", "/painel"],
+    ["/\t/malicioso.com", "/painel"],
+    ["/\n/malicioso.com", "/painel"],
+    ["/\r\n/malicioso.com", "/painel"],
+    ["/\t\\malicioso.com", "/painel"],
+    ["/pacientes\\..\\..\\malicioso.com", "/painel"],
+    ["/%09/malicioso.com", "/%09/malicioso.com"],
+    ["/agenda?dia=2026-12-05#manha", "/agenda?dia=2026-12-05#manha"],
+    ["pacientes", "/painel"],
+    [123, "/painel"],
     [undefined, "/painel"],
   ])("%s → %s", (entrada, esperado) => {
     expect(safeRedirectPath(entrada)).toBe(esperado);
