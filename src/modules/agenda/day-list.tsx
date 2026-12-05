@@ -2,6 +2,7 @@ import { Building2, CircleDollarSign, MonitorSmartphone, Pencil, Repeat } from "
 import Link from "next/link";
 
 import { cents, formatBRL } from "@/lib/format/money";
+import type { OpcoesDePagamento } from "@/modules/contas/sugestao";
 import { cn } from "@/ui/cn";
 import { EmptyState } from "@/ui/empty-state";
 
@@ -23,6 +24,8 @@ export type AgendaRow = {
   price_cents: number;
   net_cents: number | null;
   paid_at: string | null;
+  channel_id: string | null;
+  account_id: string | null;
   patient: { full_name: string } | null;
   service: { name: string } | null;
   office: { name: string } | null;
@@ -48,12 +51,15 @@ export function DayList({
   timeZone,
   day,
   emptyText = "Nenhum atendimento neste dia.",
+  pagamento,
 }: {
   rows: AgendaRow[];
   busy?: BusyBlock[];
   timeZone: string;
   day: string;
   emptyText?: string;
+  /** Contas para escolher ao marcar como pago (sem contas, "Pago" é um toque só). */
+  pagamento?: OpcoesDePagamento;
 }) {
   const items: Item[] = [
     ...rows.map((row) => ({ kind: "appointment" as const, at: row.starts_at, row })),
@@ -151,6 +157,19 @@ export function DayList({
                   paid={Boolean(item.row.paid_at)}
                   compact
                   payable={!item.row.package_id}
+                  pagamento={
+                    pagamento && {
+                      opcoes: pagamento,
+                      channelId: item.row.channel_id,
+                      accountId: item.row.account_id,
+                      descricao: [
+                        item.row.patient?.full_name ?? item.row.title,
+                        item.row.net_cents ? formatBRL(cents(item.row.net_cents)) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · "),
+                    }
+                  }
                 />
                 {/* Na série a próxima já existe; nas outras, repetir é um toque. */}
                 {!item.row.series_id && <RepeatButton id={item.row.id} compact />}

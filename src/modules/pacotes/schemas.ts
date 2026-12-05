@@ -43,6 +43,13 @@ export const editPackageSchema = z.object({
 export const packagePaidSchema = z.object({
   id: uuid,
   paid: z.enum(["true", "false"]).transform((v) => v === "true"),
+  /** Conta escolhida ao marcar como pago (opcional; sem ela o banco usa a do canal ou a padrão). */
+  accountId: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .pipe(uuid.nullable()),
 });
 
 export const packageIdSchema = z.object({ id: uuid });

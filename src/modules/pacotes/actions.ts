@@ -123,7 +123,14 @@ export async function setPackagePaid(formData: FormData): Promise<void> {
   const { workspace, supabase } = await requireWorkspace();
   const { error } = await supabase
     .from("packages")
-    .update({ paid_at: parsed.data.paid ? new Date().toISOString() : null })
+    .update(
+      parsed.data.paid
+        ? {
+            paid_at: new Date().toISOString(),
+            ...(parsed.data.accountId ? { account_id: parsed.data.accountId } : {}),
+          }
+        : { paid_at: null },
+    )
     .eq("id", parsed.data.id)
     .eq("workspace_id", workspace.id);
   if (error) dbErrorState(error, "setPackagePaid");

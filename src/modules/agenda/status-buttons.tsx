@@ -3,6 +3,8 @@
 import { Ban, Check, CircleDollarSign, RotateCcw, UserX } from "lucide-react";
 import { useFormStatus } from "react-dom";
 
+import { PagarComConta } from "@/modules/contas/pagar-com-conta";
+import { contaSugerida, type OpcoesDePagamento } from "@/modules/contas/sugestao";
 import { cn } from "@/ui/cn";
 
 import { setAppointmentPaid, setAppointmentStatus } from "./actions";
@@ -41,6 +43,7 @@ export function StatusButtons({
   paid,
   compact = false,
   payable = true,
+  pagamento,
 }: {
   id: string;
   status: AppointmentStatus;
@@ -48,6 +51,13 @@ export function StatusButtons({
   compact?: boolean;
   /** Atendimento de pacote não tem "Pago": o pagamento é do pacote. */
   payable?: boolean;
+  /** Com contas cadastradas, "Pago" abre a escolha da conta ali mesmo. */
+  pagamento?: {
+    opcoes: OpcoesDePagamento;
+    channelId: string | null;
+    accountId: string | null;
+    descricao?: string;
+  };
 }) {
   const statusForm = (target: AppointmentStatus, label: string, Icon: typeof Check) => {
     const active = status === target;
@@ -67,15 +77,29 @@ export function StatusButtons({
     <div className="flex flex-wrap gap-2">
       {statusForm("done", "Realizado", Check)}
       {statusForm("no_show", "Falta", UserX)}
-      {payable && (
-        <form action={setAppointmentPaid}>
-          <input type="hidden" name="id" value={id} />
-          <input type="hidden" name="paid" value={paid ? "false" : "true"} />
-          <Chip active={paid} label={paid ? "Desfazer: pago" : "Marcar como pago"}>
-            <CircleDollarSign aria-hidden className="size-4" />
-            Pago
-          </Chip>
-        </form>
+      {payable && !paid && pagamento && pagamento.opcoes.contas.length > 0 ? (
+        <PagarComConta
+          action={setAppointmentPaid}
+          campos={{ id }}
+          contas={pagamento.opcoes.contas}
+          sugerida={contaSugerida(pagamento.opcoes, pagamento)}
+          descricao={pagamento.descricao}
+          className={cn(
+            chip,
+            "bg-surface-raised text-ink ring-1 ring-line ring-inset hover:text-brand hover:ring-brand/30",
+          )}
+        />
+      ) : (
+        payable && (
+          <form action={setAppointmentPaid}>
+            <input type="hidden" name="id" value={id} />
+            <input type="hidden" name="paid" value={paid ? "false" : "true"} />
+            <Chip active={paid} label={paid ? "Desfazer: pago" : "Marcar como pago"}>
+              <CircleDollarSign aria-hidden className="size-4" />
+              Pago
+            </Chip>
+          </form>
+        )
       )}
       {!compact && statusForm("cancelled", "Cancelado", Ban)}
     </div>

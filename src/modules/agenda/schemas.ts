@@ -114,6 +114,8 @@ export const statusSchema = z.object({
 export const paidSchema = z.object({
   id: uuid,
   paid: z.enum(["true", "false"]).transform((v) => v === "true"),
+  /** Conta escolhida ao marcar como pago (opcional; sem ela o banco usa a do canal ou a padrão). */
+  accountId: optionalId,
 });
 
 export const idSchema = z.object({ id: uuid });
