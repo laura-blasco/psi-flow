@@ -43,7 +43,7 @@ export function Toaster() {
       {toast && (
         <p
           key={toast.id}
-          className="pointer-events-auto flex max-w-sm items-center gap-2 rounded-2xl bg-ink px-4 py-3 text-sm font-medium text-surface shadow-lifted motion-safe:animate-surgir"
+          className="pointer-events-auto flex max-w-sm items-center gap-2 rounded-lg bg-ink px-4 py-3 text-sm font-medium text-surface shadow-lifted motion-safe:animate-surgir"
         >
           <CheckCircle2 aria-hidden className="size-4 shrink-0 text-on-brand" />
           {toast.message}

@@ -45,7 +45,7 @@ const AVISOS = {
 };
 
 const navButton =
-  "flex size-11 items-center justify-center rounded-xl border border-hairline bg-surface text-ink shadow-raised-sm transition-colors hover:bg-surface-raised hover:text-brand";
+  "flex size-11 items-center justify-center rounded-lg border border-hairline bg-surface text-ink shadow-raised-sm transition-colors hover:bg-surface-raised hover:text-brand";
 
 export default async function AgendaPage({ searchParams }: PageProps<"/agenda">) {
   const params = await searchParams;
@@ -99,7 +99,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
           {day !== today && (
             <Link
               href={q(today)}
-              className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-brand"
+              className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-brand"
             >
               Hoje
             </Link>
@@ -145,7 +145,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                 aria-current={selected ? "date" : undefined}
                 aria-label={`${formatDayLabel(d)}${weekend ? ", fim de semana" : ""}, ${atendimentosLabel(count)}`}
                 className={cn(
-                  "flex min-h-16 flex-col items-center justify-center rounded-xl text-xs transition-all",
+                  "flex min-h-16 flex-col items-center justify-center rounded-lg text-xs transition-all",
                   selected
                     ? "bg-brand text-on-brand shadow-brand"
                     : weekend
@@ -188,7 +188,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
           </h2>
           <Link
             href={`/agenda/nova?dia=${day}`}
-            className="hidden min-h-11 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-on-brand shadow-brand hover:bg-brand-strong lg:inline-flex"
+            className="hidden min-h-11 items-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-on-brand shadow-brand hover:bg-brand-strong lg:inline-flex"
           >
             <Plus aria-hidden className="size-4" /> Novo atendimento
           </Link>

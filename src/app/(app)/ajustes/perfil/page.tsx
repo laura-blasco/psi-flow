@@ -1,4 +1,4 @@
-import { AtSign, Building2, CalendarHeart, Globe, Mail, MessageCircle, Phone, Stethoscope, Users } from "lucide-react";
+import { AtSign, Building2, CalendarHeart, Globe, Layers, Mail, MessageCircle, Phone, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -17,7 +17,7 @@ import { PageHeader } from "@/ui/page-header";
 export const metadata: Metadata = { title: "Seu perfil" };
 
 const contato =
-  "flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-surface px-3 text-sm font-semibold text-brand shadow-raised-sm hover:bg-surface-raised";
+  "flex min-h-11 items-center justify-center gap-2 rounded-lg border border-hairline bg-surface px-3 text-sm font-semibold text-brand shadow-raised-sm hover:bg-surface-raised";
 
 function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -63,7 +63,7 @@ export default async function PerfilPage() {
   const numeros = [
     { icon: Users, valor: pacientes.count ?? 0, rotulo: "pacientes ativas", href: "/pacientes" },
     { icon: Building2, valor: consultorios.count ?? 0, rotulo: "consultórios", href: "/ajustes/consultorios" },
-    { icon: Stethoscope, valor: servicos.count ?? 0, rotulo: "serviços", href: "/ajustes/servicos" },
+    { icon: Layers, valor: servicos.count ?? 0, rotulo: "serviços", href: "/ajustes/servicos" },
   ];
 
   return (
@@ -75,7 +75,7 @@ export default async function PerfilPage() {
         <div className="flex items-center gap-4">
           <span
             aria-hidden
-            className="flex size-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-peach to-blush text-xl font-bold text-brand-strong ring-4 ring-surface-sunken"
+            className="flex size-16 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xl font-bold text-brand-strong ring-4 ring-surface-sunken"
           >
             {iniciais(user.name)}
           </span>

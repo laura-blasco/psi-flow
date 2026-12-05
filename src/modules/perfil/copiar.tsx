@@ -38,7 +38,7 @@ export function BotaoCopiar({
       type="button"
       onClick={copiar}
       className={cn(
-        "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-hairline bg-surface px-4 text-sm font-semibold text-brand shadow-raised-sm transition-all hover:-translate-y-0.5 hover:bg-surface-raised active:translate-y-0",
+        "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-hairline bg-surface px-4 text-sm font-semibold text-brand shadow-raised-sm transition-all hover:bg-surface-raised active:translate-y-0",
         className,
       )}
     >

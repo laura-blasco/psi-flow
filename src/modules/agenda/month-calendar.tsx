@@ -2,19 +2,17 @@ import Link from "next/link";
 
 import { cn } from "@/ui/cn";
 
-import { activeCount, atendimentosLabel, dayLoad, occupiesAgenda } from "./calendario";
+import { atendimentosLabel, occupiesAgenda } from "./calendario";
 import type { AgendaRow } from "./day-list";
 import { formatDayLabel, instantToZoned, isWeekend, monthGrid, sameMonth, type LocalDate } from "./time";
 
 const WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
 
-/** Fundo do dia conforme a carga (acentos decorativos; o texto continua em tinta). */
-const loadTone = ["bg-surface-sunken/70", "bg-surface-sunken/70", "bg-peach/45", "bg-blush/70"] as const;
-
 /**
- * Calendário do mês: segunda a domingo (sábado e domingo em cinza), com a
- * quantidade de atendimentos de cada dia e um tom mais forte nos dias mais cheios. Tocar num dia mostra a lista
- * dele logo abaixo. Em telas largas, cada dia mostra os primeiros atendimentos.
+ * Calendário do mês: segunda a domingo, com a quantidade de atendimentos de
+ * cada dia. Dias úteis em branco com borda, sábado e domingo em cinza e o dia
+ * escolhido em bordô (sem tons variando com a carga). Tocar num dia mostra a
+ * lista dele logo abaixo. Em telas largas, cada dia mostra os primeiros atendimentos.
  */
 export function MonthCalendar({
   day,
@@ -28,16 +26,9 @@ export function MonthCalendar({
   timeZone: string;
 }) {
   const weeks = monthGrid(day);
-  const busiest = Math.max(
-    0,
-    ...weeks
-      .flat()
-      .filter((d) => sameMonth(d, day))
-      .map((d) => activeCount(byDay.get(d))),
-  );
 
   return (
-    <div className="rounded-3xl border border-hairline bg-surface p-2 shadow-raised sm:p-3">
+    <div className="rounded-card border border-hairline bg-surface p-2 sm:p-3">
       <div aria-hidden className="mb-1 grid grid-cols-7 gap-1 sm:gap-2">
         {WEEKDAYS.map((w, i) => (
           <span
@@ -65,16 +56,13 @@ export function MonthCalendar({
               aria-current={selected ? "date" : undefined}
               aria-label={`${formatDayLabel(d)}${isToday ? " (hoje)" : ""}${weekend ? ", fim de semana" : ""}, ${atendimentosLabel(count)}`}
               className={cn(
-                "flex min-h-14 flex-col items-center gap-0.5 rounded-xl p-1 transition-all sm:min-h-24 sm:items-stretch sm:p-2",
+                "flex min-h-14 flex-col items-center gap-0.5 rounded-lg border p-1 transition-colors sm:min-h-24 sm:items-stretch sm:p-2",
                 selected
-                  ? "bg-brand text-on-brand shadow-brand"
+                  ? "border-brand bg-brand text-on-brand"
                   : inMonth
-                    ? // Fim de semana em cinza; dia cheio continua com o tom de carga.
-                      `${weekend && dayLoad(count, busiest) < 2 ? "bg-weekend" : loadTone[dayLoad(count, busiest)]} hover:bg-brand-soft`
-                    : weekend
-                      ? "bg-weekend/60 text-ink-muted"
-                      : "bg-transparent text-ink-muted",
-                isToday && !selected && "ring-2 ring-brand/50",
+                    ? cn("border-hairline hover:border-brand/40", weekend ? "bg-weekend" : "bg-surface")
+                    : cn("border-transparent text-ink-muted", weekend && "bg-weekend/60"),
+                isToday && !selected && "border-brand/60 ring-1 ring-brand/60 ring-inset",
               )}
             >
               <span className="flex items-center justify-between gap-1">

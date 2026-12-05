@@ -1,4 +1,4 @@
-import { Building2, CalendarSync, ChevronRight, HandCoins, Landmark, LogOut, Stethoscope } from "lucide-react";
+import { Building2, CalendarSync, ChevronRight, HandCoins, Landmark, Layers, LogOut } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -48,7 +48,7 @@ export default async function AjustesPage() {
     },
     {
       href: "/ajustes/servicos",
-      icon: Stethoscope,
+      icon: Layers,
       title: "Serviços",
       detail: `${services.count ?? 0} serviço(s) com valor`,
     },
@@ -81,14 +81,14 @@ export default async function AjustesPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title="Ajustes" eyebrow="Cadastros" />
       <ul className="space-y-3">
         {items.map(({ href, icon: Icon, title, detail }) => (
           <li key={href}>
             <Link href={href} className="block rounded-card focus-visible:outline-offset-4">
               <Card className="flex items-center gap-4">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
                   <Icon aria-hidden className="size-5" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -111,7 +111,7 @@ export default async function AjustesPage() {
           <Card className="flex items-center gap-4">
             <span
               aria-hidden
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-peach to-blush text-sm font-bold text-brand-strong"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand-strong"
             >
               {iniciais(user.name)}
             </span>

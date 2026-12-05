@@ -125,7 +125,7 @@ export function PlanejamentoForm({
       <div className="sticky top-[4.5rem] z-20 lg:hidden">
         <a
           href="#resultado"
-          className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-brand px-4 py-2 text-on-brand shadow-float"
+          className="flex min-h-12 items-center justify-between gap-3 rounded-lg bg-brand px-4 py-2 text-on-brand shadow-float"
         >
           <span className="text-xs font-semibold">Com o que sobra hoje · ver caminhos</span>
           <span className="shrink-0 text-lg font-bold tabular-nums">{resumoTopo}</span>
@@ -145,7 +145,7 @@ export function PlanejamentoForm({
                     aria-pressed={campos.tipo === t}
                     onClick={() => setCampos((c) => ({ ...c, tipo: t }))}
                     className={cn(
-                      "min-h-11 rounded-xl px-4 text-sm font-semibold transition-all",
+                      "min-h-11 rounded-lg px-4 text-sm font-semibold transition-all",
                       campos.tipo === t
                         ? "bg-brand-soft text-brand-strong ring-1 ring-brand/30 ring-inset"
                         : "bg-surface-raised text-ink-muted ring-1 ring-line ring-inset hover:text-ink",
@@ -292,10 +292,10 @@ export function PlanejamentoForm({
                     aria-pressed={campos.prazo === p}
                     onClick={() => setCampos((c) => ({ ...c, prazo: p }))}
                     className={cn(
-                      "min-h-11 rounded-xl px-1 text-sm font-semibold transition-all",
+                      "min-h-11 rounded-lg px-1 text-sm font-semibold transition-all",
                       campos.prazo === p
                         ? "bg-brand text-on-brand shadow-inset"
-                        : "bg-surface text-ink-muted shadow-raised-sm hover:text-ink",
+                        : "bg-surface text-ink-muted ring-1 ring-hairline ring-inset hover:bg-surface-sunken hover:text-ink",
                     )}
                   >
                     {p} m
@@ -313,7 +313,7 @@ export function PlanejamentoForm({
                   aria-invalid={erros.prazo ? true : undefined}
                   aria-describedby={erros.prazo ? "campo-prazo-erro" : undefined}
                   className={cn(
-                    "min-h-11 w-full rounded-2xl bg-surface-raised px-3 text-center text-base text-ink shadow-inset ring-1 ring-line outline-none ring-inset focus:ring-2 focus:ring-brand/50",
+                    "min-h-11 w-full rounded-lg bg-surface-raised px-3 text-center text-base text-ink shadow-inset ring-1 ring-line outline-none ring-inset focus:ring-2 focus:ring-brand/50",
                     erros.prazo && "ring-2 ring-danger",
                   )}
                 />
@@ -372,7 +372,7 @@ export function PlanejamentoForm({
           <div className="flex flex-wrap items-center justify-center gap-2">
             <Link
               href="/financeiro/simulador"
-              className="inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-semibold text-brand hover:bg-surface-sunken"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-brand hover:bg-surface-sunken"
             >
               <Calculator aria-hidden className="size-4" />
               Ver se cabe na agenda
@@ -403,7 +403,7 @@ function Secao({
     <Card>
       <section aria-labelledby={id} className="space-y-4">
         <h2 id={id} className="flex items-center gap-3 font-semibold">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-surface text-brand shadow-raised-sm">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-surface text-brand ring-1 ring-hairline ring-inset">
             <Icone aria-hidden className="size-4" />
           </span>
           {titulo}

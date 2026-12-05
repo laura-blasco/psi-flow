@@ -113,7 +113,7 @@ export default async function ConsultoriosPage() {
               <li key={office.id}>
                 <Link
                   href={`/ajustes/consultorios/${office.id}`}
-                  className="flex min-h-11 items-center justify-between rounded-xl px-4 text-sm text-ink-muted hover:text-ink"
+                  className="flex min-h-11 items-center justify-between rounded-lg px-4 text-sm text-ink-muted hover:text-ink"
                 >
                   {office.name}
                   <ChevronRight aria-hidden className="size-4" />

@@ -9,12 +9,12 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
     <div className="relative isolate min-h-dvh">
       <SoftBackdrop />
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-5 pt-6 sm:pt-8">
-        <Link href="/entrar" aria-label="Sincro, ir para a entrada" className="rounded-2xl">
+        <Link href="/entrar" aria-label="Sincro, ir para a entrada" className="rounded-lg">
           <Logo />
         </Link>
         <Link
           href="/entrar"
-          className="inline-flex min-h-11 items-center rounded-2xl px-3 text-sm font-semibold text-brand underline-offset-4 hover:underline"
+          className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-brand underline-offset-4 hover:underline"
         >
           Entrar
         </Link>

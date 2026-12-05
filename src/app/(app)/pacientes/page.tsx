@@ -24,7 +24,7 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
       <PageHeader title={showArchived ? "Pacientes arquivadas" : "Pacientes"} eyebrow="Perfis">
         <Link
           href={showArchived ? "/pacientes" : "/pacientes?mostrar=arquivadas"}
-          className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-brand underline-offset-4 hover:underline"
+          className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-brand underline-offset-4 hover:underline"
         >
           {showArchived ? "Ver ativas" : "Ver arquivadas"}
         </Link>

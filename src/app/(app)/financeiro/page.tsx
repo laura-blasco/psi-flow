@@ -63,19 +63,19 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
         <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
           <Link
             href="/financeiro/lancamentos?tipo=entrada&novo=1#novo"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand px-5 text-sm font-semibold text-on-brand shadow-brand transition-all hover:-translate-y-0.5 hover:bg-brand-strong active:scale-[0.97]"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-on-brand shadow-brand transition-all hover:bg-brand-strong active:scale-[0.97]"
           >
             <ArrowDownLeft aria-hidden className="size-4" /> Lançar entrada
           </Link>
           <Link
             href="/financeiro/lancamentos?tipo=saida&novo=1#novo"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-surface-raised px-5 text-sm font-semibold text-brand shadow-raised-sm ring-1 ring-hairline transition-all ring-inset hover:-translate-y-0.5 hover:text-brand-strong active:scale-[0.97]"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-surface-raised px-5 text-sm font-semibold text-brand shadow-raised-sm ring-1 ring-hairline transition-all ring-inset hover:text-brand-strong active:scale-[0.97]"
           >
             <ArrowUpRight aria-hidden className="size-4" /> Lançar saída
           </Link>
           <Link
             href={`/financeiro/lancamentos?${mesNaUrl}`}
-            className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-medium text-brand underline-offset-4 hover:underline sm:ml-auto"
+            className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-brand underline-offset-4 hover:underline sm:ml-auto"
           >
             <ListOrdered aria-hidden className="size-4" />
             {lancamentos.length > 0
@@ -94,7 +94,7 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
           <CartaoEntradas entradas={temEntradas ? entradas : null} />
           <Link href={`/financeiro/contas?${mesNaUrl}`} className="block rounded-card">
             <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
                 <Landmark aria-hidden className="size-5" />
               </span>
               <span className="flex-1 space-y-1">
@@ -110,7 +110,7 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
           </Link>
           <Link href="/financeiro/pacotes" className="block rounded-card">
             <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
                 <Package aria-hidden className="size-5" />
               </span>
               <span className="flex-1 space-y-1">
@@ -124,7 +124,7 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
           </Link>
           <Link href="/financeiro/simulador" className="block rounded-card">
             <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand text-on-brand">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand text-on-brand">
                 <Calculator aria-hidden className="size-5" />
               </span>
               <span className="flex-1 space-y-1">
@@ -138,7 +138,7 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
           </Link>
           <Link href="/financeiro/planejar" className="block rounded-card">
             <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
                 <PiggyBank aria-hidden className="size-5" />
               </span>
               <span className="flex-1 space-y-1">

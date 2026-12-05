@@ -84,6 +84,7 @@ export default async function PainelPage() {
   });
   const allDone = done.offices && done.patients && done.appointments;
   const active = todayRows.filter((r) => r.status !== "cancelled");
+  const cancelled = todayRows.length - active.length;
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -96,11 +97,25 @@ export default async function PainelPage() {
         <section aria-labelledby="hoje" className="space-y-3 lg:col-span-7">
           <div className="flex items-center justify-between gap-3">
             <h2 id="hoje" className="text-lg font-bold">
-              Hoje{active.length ? `: ${active.length} ${active.length === 1 ? "atendimento" : "atendimentos"}` : ""}
+              Hoje
+              {cancelled > 0 ? (
+                // Com cancelados, o contador separa os dois: "1 ativo · 1 cancelado".
+                <span className="font-semibold">
+                  : {active.length} {active.length === 1 ? "ativo" : "ativos"}
+                  <span className="text-base font-medium text-ink-muted">
+                    {" "}
+                    · {cancelled} {cancelled === 1 ? "cancelado" : "cancelados"}
+                  </span>
+                </span>
+              ) : active.length ? (
+                `: ${active.length} ${active.length === 1 ? "atendimento" : "atendimentos"}`
+              ) : (
+                ""
+              )}
             </h2>
             <Link
               href={`/agenda?dia=${today}`}
-              className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-brand"
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-brand"
             >
               Agenda <ChevronRight aria-hidden className="size-4" />
             </Link>
@@ -157,7 +172,7 @@ export default async function PainelPage() {
                       <Card className={cn("flex items-start gap-4", done[key] && "opacity-70")}>
                         <span
                           className={cn(
-                            "flex size-11 shrink-0 items-center justify-center rounded-xl shadow-raised-sm",
+                            "flex size-11 shrink-0 items-center justify-center rounded-lg ring-1 ring-hairline ring-inset",
                             done[key] ? "bg-positive text-on-brand" : "bg-surface text-brand",
                           )}
                         >

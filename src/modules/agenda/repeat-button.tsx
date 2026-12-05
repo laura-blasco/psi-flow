@@ -19,7 +19,7 @@ export function RepeatButton({ id, compact = false }: { id: string; compact?: bo
         variant={compact ? "quiet" : "soft"}
         pendingText="Marcando…"
         aria-label="Repetir na próxima semana, mesmo horário"
-        className="min-h-11 rounded-xl px-3"
+        className="min-h-11 rounded-lg px-3"
       >
         <CalendarPlus aria-hidden className="size-4" />
         {compact ? "+1 semana" : "Repetir na próxima semana"}

@@ -87,7 +87,7 @@ export function PackageCard({ p, tz, pagamento }: { p: PackageRow; tz: string; p
             sugerida={contaSugerida(pagamento, { channelId: p.channel_id, accountId: p.account_id })}
             descricao={`${who} · ${formatBRL(cents(p.net_cents ?? p.price_cents))}`}
             rotulo="Marcar como pago"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-surface px-3 text-sm font-semibold text-ink shadow-raised-sm transition-all"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-surface px-3 text-sm font-semibold text-ink ring-1 ring-hairline transition-colors ring-inset"
           />
         ) : (
           <form action={setPackagePaid}>
@@ -97,8 +97,10 @@ export function PackageCard({ p, tz, pagamento }: { p: PackageRow; tz: string; p
               type="submit"
               aria-pressed={Boolean(p.paid_at)}
               className={cn(
-                "inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-all",
-                p.paid_at ? "bg-brand text-on-brand shadow-inset" : "bg-surface text-ink shadow-raised-sm",
+                "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-all",
+                p.paid_at
+                  ? "bg-brand text-on-brand shadow-inset"
+                  : "bg-surface text-ink ring-1 ring-hairline ring-inset",
               )}
             >
               <CircleDollarSign aria-hidden className="size-4" />
