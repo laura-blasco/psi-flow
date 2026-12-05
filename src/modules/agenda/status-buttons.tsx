@@ -19,7 +19,12 @@ function Chip({ active, label, children }: { active: boolean; label: string; chi
       disabled={pending}
       aria-pressed={active}
       aria-label={label}
-      className={cn(chip, active ? "bg-brand text-on-brand shadow-inset" : "bg-surface text-ink shadow-raised-sm")}
+      className={cn(
+        chip,
+        active
+          ? "bg-brand-soft text-brand-strong ring-1 ring-brand/30 ring-inset"
+          : "bg-surface-raised text-ink ring-1 ring-line ring-inset hover:text-brand hover:ring-brand/30",
+      )}
     >
       {children}
     </button>

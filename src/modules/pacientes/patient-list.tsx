@@ -37,7 +37,7 @@ export function PatientList({ patients, emptyText }: { patients: PatientListItem
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar pelo nome"
             autoComplete="off"
-            className="min-h-11 w-full rounded-xl bg-surface pr-4 pl-12 text-base text-ink shadow-inset outline-none placeholder:text-ink-muted/70"
+            className="min-h-11 w-full rounded-xl bg-surface-raised pr-4 pl-12 text-base text-ink shadow-inset ring-1 ring-line outline-none ring-inset placeholder:text-ink-muted/70"
           />
         </div>
       )}

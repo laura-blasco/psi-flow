@@ -11,6 +11,7 @@ import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { cn } from "@/ui/cn";
 import { Field } from "@/ui/field";
+import { PageHeader } from "@/ui/page-header";
 
 import { avisosDoSimulador } from "./avisos";
 import { CAMPOS_INICIAIS, lerCampos, type CamposSimulador, type ErrosCampos } from "./campos";
@@ -84,20 +85,19 @@ export function SimuladorForm({
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <div>
-        <p className="text-xs font-semibold tracking-wider text-brand uppercase">Financeiro</p>
-        <h1 className="text-2xl font-bold tracking-tight">Simulador de hora clínica</h1>
-        <p className="mt-1 text-sm text-ink-muted">
+      <div className="space-y-1">
+        <PageHeader title="Simulador de hora clínica" back={{ href: "/financeiro", label: "Financeiro" }} />
+        <p className="max-w-prose text-sm text-ink-muted">
           Descubra o menor preço por sessão que paga suas contas e chega na sua meta, e quantos atendimentos cabem na
           sua agenda. Nada aqui é salvo: ajuste à vontade.
         </p>
       </div>
 
       {/* Resumo fixo no celular, para ver o efeito de cada campo enquanto digita. */}
-      <div className="sticky top-16 z-20 -mx-5 bg-surface/95 px-5 py-2 backdrop-blur-md sm:-mx-8 sm:px-8 lg:hidden">
+      <div className="sticky top-[4.5rem] z-20 lg:hidden">
         <a
           href="#resultado"
-          className="flex min-h-11 items-center justify-between rounded-xl bg-brand px-4 py-2 text-on-brand shadow-raised-sm"
+          className="flex min-h-12 items-center justify-between rounded-2xl bg-brand px-4 py-2 text-on-brand shadow-float"
         >
           <span className="text-xs font-semibold">Preço mínimo · ver detalhes</span>
           <span className="text-lg font-bold tabular-nums">
@@ -383,7 +383,7 @@ function Sugestoes({ titulo, itens }: { titulo: string; itens: { rotulo: string;
             <button
               type="button"
               onClick={s.aplicar}
-              className="min-h-11 rounded-xl bg-surface px-3 text-left text-sm text-brand shadow-raised-sm hover:text-brand-strong active:shadow-inset"
+              className="min-h-11 rounded-xl bg-surface-raised px-3 text-left text-sm text-brand ring-1 ring-line ring-inset hover:text-brand-strong hover:ring-brand/30"
             >
               Usar {s.rotulo}
             </button>
@@ -465,7 +465,7 @@ function Conteudo({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
       </div>
 
       {r.precoEquilibrio > 0 && (
-        <div className="rounded-xl bg-surface p-4 shadow-inset">
+        <div className="rounded-xl bg-surface-sunken p-4">
           <p className="text-sm">
             Abaixo de <strong className="tabular-nums">{formatBRL(r.precoEquilibrio)}</strong> você paga para trabalhar:
             é o valor que só cobre os custos.
@@ -479,7 +479,7 @@ function Conteudo({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
             Para onde vai cada sessão
           </h3>
           {/* SVG com atributos de largura: a CSP com nonce bloqueia style="" vindo do servidor. */}
-          <div aria-hidden className="h-3 overflow-hidden rounded-full bg-surface shadow-inset">
+          <div aria-hidden className="h-3 overflow-hidden rounded-full bg-surface-sunken">
             <svg className="block size-full" viewBox="0 0 1000 12" preserveAspectRatio="none">
               {barras(partes, c.preco).map((b) => (
                 <rect key={b.rotulo} x={b.x} width={b.largura} height="12" className={b.fill} />

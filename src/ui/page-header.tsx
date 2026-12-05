@@ -26,11 +26,11 @@ export function PageHeader({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           {eyebrow && (
-            <p className="mb-1.5 inline-flex rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold tracking-wide text-brand-strong">
+            <p className="mb-1.5 inline-flex rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-strong">
               {eyebrow}
             </p>
           )}
-          <h1 className="text-2xl font-bold tracking-tight break-words">{title}</h1>
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight break-words sm:text-3xl">{title}</h1>
         </div>
         {children}
       </div>

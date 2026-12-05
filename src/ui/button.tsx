@@ -2,12 +2,14 @@ import type { ButtonHTMLAttributes } from "react";
 
 import { cn } from "./cn";
 
-type Variant = "primary" | "soft" | "ghost";
+type Variant = "primary" | "soft" | "ghost" | "quiet";
 
 const variants: Record<Variant, string> = {
   primary: "bg-brand text-on-brand shadow-brand hover:-translate-y-0.5 hover:bg-brand-strong",
-  soft: "bg-surface-raised text-brand shadow-raised-sm hover:-translate-y-0.5 hover:text-brand-strong hover:shadow-raised",
-  ghost: "text-ink-muted hover:bg-white/50 hover:text-ink",
+  soft: "bg-surface-raised text-brand shadow-raised-sm ring-1 ring-hairline ring-inset hover:-translate-y-0.5 hover:text-brand-strong hover:shadow-raised",
+  ghost: "text-ink-muted hover:bg-surface-sunken hover:text-ink",
+  /* Ação secundária em bordô, sem fundo: ao lado de botões mais importantes. */
+  quiet: "text-brand hover:bg-surface-sunken hover:text-brand-strong",
 };
 
 export function Button({

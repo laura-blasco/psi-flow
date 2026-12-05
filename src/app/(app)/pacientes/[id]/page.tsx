@@ -33,7 +33,7 @@ const LINK_KIND_OPTIONS = [
 ];
 
 const quickAction =
-  "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-surface px-3 text-sm font-semibold text-brand shadow-raised-sm active:shadow-inset";
+  "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-hairline bg-surface px-3 text-sm font-semibold text-brand shadow-raised-sm hover:bg-surface-raised";
 
 export default async function PacientePage({ params }: PageProps<"/pacientes/[id]">) {
   const { id } = await params;
@@ -97,7 +97,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
 
       <Card className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-xs font-semibold tracking-wider text-brand uppercase">Consultas</h2>
+          <h2 className="text-base font-bold text-ink">Consultas</h2>
           {!patient.archived_at && (
             <Link href={`/agenda/nova?paciente=${patient.id}`} className={`${quickAction} flex-none`}>
               <CalendarPlus aria-hidden className="size-4" /> Marcar consulta
@@ -133,7 +133,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
 
       {patient.summary && (
         <Card>
-          <h2 className="mb-1 text-xs font-semibold tracking-wider text-brand uppercase">Resumo</h2>
+          <h2 className="mb-1 text-base font-bold text-ink">Resumo</h2>
           <p className="text-sm whitespace-pre-line">{patient.summary}</p>
         </Card>
       )}
@@ -187,7 +187,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
           .filter((group) => group.items.length > 0)
           .map((group) => (
             <Card key={group.title} className="space-y-2 p-4 sm:p-5">
-              <h3 className="text-xs font-semibold tracking-wider text-brand uppercase">{group.title}</h3>
+              <h3 className="text-base font-bold text-ink">{group.title}</h3>
               <ul className="divide-y divide-line">
                 {group.items.map((link) => (
                   <li key={link.id} className="flex items-center gap-2">

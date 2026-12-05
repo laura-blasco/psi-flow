@@ -15,7 +15,8 @@ export function RepeatButton({ id, compact = false }: { id: string; compact?: bo
     <ActionForm action={repeatAppointment}>
       <input type="hidden" name="id" value={id} />
       <SubmitButton
-        variant="soft"
+        // Na lista do dia é ação secundária: discreta, para não competir com o status.
+        variant={compact ? "quiet" : "soft"}
         pendingText="Marcando…"
         aria-label="Repetir na próxima semana, mesmo horário"
         className="min-h-11 rounded-xl px-3"

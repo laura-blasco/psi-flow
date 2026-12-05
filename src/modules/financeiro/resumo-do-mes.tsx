@@ -30,7 +30,7 @@ export function NavegacaoDoMes({ mes, atual }: { mes: Mes; atual: Mes }) {
   const proximo = somarMeses(mes, 1);
   const ehAtual = mes.ano === atual.ano && mes.mes === atual.mes;
   const seta =
-    "flex size-11 items-center justify-center rounded-xl bg-surface text-brand shadow-raised-sm active:shadow-inset";
+    "flex size-11 items-center justify-center rounded-xl border border-hairline bg-surface text-brand shadow-raised-sm hover:bg-surface-raised";
   return (
     <nav aria-label="Escolher mês" className="flex items-center gap-2">
       <Link href={`/financeiro?mes=${mesParaTexto(anterior)}`} className={seta} aria-label={rotuloDoMes(anterior)}>
@@ -77,9 +77,9 @@ export function CartaoResumo({ resumo, temEntradas }: { resumo: ResumoDoMes; tem
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2 shadow-inset min-[390px]:block">
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-sunken px-3 py-2 min-[390px]:block">
       <dt className="text-xs text-ink-muted">{rotulo}</dt>
-      <dd className="font-semibold tabular-nums">{valor}</dd>
+      <dd className="font-semibold whitespace-nowrap tabular-nums">{valor}</dd>
     </div>
   );
 }

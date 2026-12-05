@@ -80,7 +80,7 @@ export function DayList({
           <li
             key={item.row.id}
             className={cn(
-              "rounded-card bg-surface p-4 shadow-raised sm:p-5",
+              "rounded-card border border-hairline bg-surface p-4 shadow-raised sm:p-5",
               item.row.status === "cancelled" && "opacity-70",
             )}
           >
