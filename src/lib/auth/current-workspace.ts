@@ -1,9 +1,11 @@
 import "server-only";
 
+import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { DEFAULT_TIMEZONE } from "@/lib/format/date";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { desfechoBuscaEspaco, ROTA_SAIR } from "@/modules/auth/sessao";
 
 import { requireUser } from "./current-user";
 
@@ -27,8 +29,11 @@ export const requireWorkspace = cache(async () => {
     .limit(1)
     .maybeSingle();
 
-  if (error || !data?.workspace) {
-    throw new Error("Espaço de trabalho não encontrado para a usuária logada.");
+  const desfecho = desfechoBuscaEspaco({ erro: Boolean(error), temEspaco: Boolean(data?.workspace) });
+  // Token válido de conta apagada ou sem espaço: encerra a sessão e volta ao login.
+  if (desfecho === "sair") redirect(ROTA_SAIR);
+  if (desfecho === "falha" || !data?.workspace) {
+    throw new Error("Não foi possível carregar o espaço de trabalho.");
   }
 
   const workspace: CurrentWorkspace = {
