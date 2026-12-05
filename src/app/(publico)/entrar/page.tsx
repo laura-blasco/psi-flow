@@ -11,6 +11,7 @@ const NOTICES: Record<string, string> = {
   "recuperacao-invalida":
     "Esse link de recuperação expirou ou foi aberto em outro navegador. Peça um novo em “Esqueceu a senha?”.",
   "senha-alterada": "Senha alterada. Agora é só entrar com a senha nova.",
+  "sessao-encerrada": "Sua sessão anterior era de uma conta que não está mais ativa. Entre de novo para continuar.",
 };
 
 export default async function EntrarPage({ searchParams }: PageProps<"/entrar">) {
