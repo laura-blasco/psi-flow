@@ -40,7 +40,9 @@
   --shadow-brand: 0 8px 18px -6px rgb(122 31 61 / 0.45);
 
   --animate-flutuar: flutuar 5s ease-in-out infinite;
-  --animate-surgir: surgir 0.35s cubic-bezier(0.2, 0, 0, 1) both;
+  /* backwards, não both: um transform que fica preso depois da animação vira
+     bloco de contenção e prende elementos fixed (ex.: botão + da agenda). */
+  --animate-surgir: surgir 0.35s cubic-bezier(0.2, 0, 0, 1) backwards;
   --animate-pulinho: pulinho 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 
   @keyframes flutuar {
