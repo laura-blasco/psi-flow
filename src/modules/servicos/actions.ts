@@ -21,9 +21,24 @@ export async function saveService(_prev: FormState, formData: FormData): Promise
   const { workspace, supabase } = await requireWorkspace();
   const row = {
     name: parsed.data.name,
+    kind: parsed.data.kind,
+    pricing: parsed.data.pricing,
     duration_minutes: parsed.data.durationMinutes,
     price_cents: parsed.data.price,
+    package_sessions: parsed.data.packageSessions,
+    office_id: parsed.data.officeId,
   };
+
+  // A sala precisa ser deste espaço (a chave composta do banco também garante).
+  if (row.office_id) {
+    const { data: office } = await supabase
+      .from("offices")
+      .select("id")
+      .eq("id", row.office_id)
+      .eq("workspace_id", workspace.id)
+      .maybeSingle();
+    if (!office) return { fieldErrors: { officeId: "Sala não encontrada." } };
+  }
 
   if (parsed.data.id) {
     const { data, error } = await supabase

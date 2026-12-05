@@ -13,6 +13,8 @@ import { instantToZoned } from "./time";
 export type AgendaRow = {
   id: string;
   series_id: string | null;
+  kind: "session" | "room_rental";
+  package_id: string | null;
   title: string | null;
   modality: AppointmentModality;
   starts_at: string;
@@ -25,6 +27,7 @@ export type AgendaRow = {
   service: { name: string } | null;
   office: { name: string } | null;
   channel: { name: string } | null;
+  package: { name: string; sessions_total: number } | null;
 };
 
 /** Horário ocupado vindo de outra agenda (Google), sem detalhes do evento. */
@@ -97,7 +100,11 @@ export function DayList({
                   )}
                 >
                   {item.row.patient?.full_name ?? item.row.title ?? "Consulta"}
-                  {!item.row.patient && <span className="ml-2 text-xs font-medium text-ink-muted">avulsa</span>}
+                  {item.row.kind === "room_rental" ? (
+                    <span className="ml-2 text-xs font-medium text-ink-muted">sublocação</span>
+                  ) : (
+                    !item.row.patient && <span className="ml-2 text-xs font-medium text-ink-muted">avulsa</span>
+                  )}
                   {item.row.series_id && (
                     <Repeat aria-label="Recorrente" className="ml-2 inline size-3.5 align-[-2px] text-ink-muted" />
                   )}
@@ -113,10 +120,14 @@ export function DayList({
                   </span>
                   {item.row.service && <span>{item.row.service.name}</span>}
                   {item.row.channel && <span>{item.row.channel.name}</span>}
-                  <span className="inline-flex items-center gap-1 font-semibold text-ink">
-                    {item.row.paid_at && <CircleDollarSign aria-label="Paga" className="size-3.5 text-positive" />}
-                    {formatBRL(cents(item.row.price_cents))}
-                  </span>
+                  {item.row.package_id ? (
+                    <span className="font-semibold text-ink">Pacote</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 font-semibold text-ink">
+                      {item.row.paid_at && <CircleDollarSign aria-label="Paga" className="size-3.5 text-positive" />}
+                      {formatBRL(cents(item.row.price_cents))}
+                    </span>
+                  )}
                 </p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1">
@@ -134,7 +145,13 @@ export function DayList({
             </div>
             {item.row.status !== "cancelled" && (
               <div className="mt-3 flex flex-wrap gap-2 border-t border-line/60 pt-3">
-                <StatusButtons id={item.row.id} status={item.row.status} paid={Boolean(item.row.paid_at)} compact />
+                <StatusButtons
+                  id={item.row.id}
+                  status={item.row.status}
+                  paid={Boolean(item.row.paid_at)}
+                  compact
+                  payable={!item.row.package_id}
+                />
                 {/* Na série a próxima já existe; nas outras, repetir é um toque. */}
                 {!item.row.series_id && <RepeatButton id={item.row.id} compact />}
               </div>

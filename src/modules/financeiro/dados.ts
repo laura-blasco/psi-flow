@@ -3,7 +3,7 @@ import "server-only";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { custosPrevistos, type CustosPrevistos } from "./custos";
-import type { AtendimentoDoResumo } from "./entradas";
+import type { AtendimentoDoResumo, PacoteDoResumo } from "./entradas";
 import type { LimitesDoMes } from "./mes";
 
 type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -29,6 +29,8 @@ export async function carregarCustosPrevistos(supabase: Supabase): Promise<Custo
 export type SugestoesDoSimulador = {
   custoPorSessao: { rotulo: string; centavos: number }[];
   taxas: { rotulo: string; bps: number }[];
+  /** Sublocação líquida prevista no mês atual (atendimentos e pacotes de sublocação). */
+  sublocacaoDoMes: number;
 };
 
 /** Valores do cadastro que podem preencher o simulador com um toque. */
@@ -50,7 +52,7 @@ export async function carregarSugestoesDoSimulador(supabase: Supabase): Promise<
     if (c.fee_fixed_cents > 0) custoPorSessao.push({ rotulo: `Taxa fixa de ${c.name}`, centavos: c.fee_fixed_cents });
   }
   const taxas = (channels.data ?? []).filter((c) => c.fee_bps > 0).map((c) => ({ rotulo: c.name, bps: c.fee_bps }));
-  return { custoPorSessao, taxas };
+  return { custoPorSessao, taxas, sublocacaoDoMes: 0 };
 }
 
 /**
@@ -62,10 +64,26 @@ export async function carregarEntradasDoMes(supabase: Supabase, limites: Limites
   const fim = limites.fim.toISOString();
   const { data, error } = await supabase
     .from("appointments")
-    .select("status, starts_at, office_id, price_cents, fee_cents, net_cents, paid_at")
+    .select("status, starts_at, office_id, price_cents, fee_cents, net_cents, paid_at, kind, package_id")
     .or(`and(starts_at.gte."${inicio}",starts_at.lt."${fim}"),and(paid_at.gte."${inicio}",paid_at.lt."${fim}")`)
     .limit(5000);
   if (error) throw new Error("Não foi possível carregar os atendimentos do mês.");
   // net_cents é coluna gerada (price − fee); o tipo gerado a marca como anulável.
   return data.map((a) => ({ ...a, net_cents: a.net_cents ?? a.price_cents - a.fee_cents }));
+}
+
+/**
+ * Pacotes que tocam o mês: vendidos ou pagos no mês. Só colunas de dinheiro e datas:
+ * nada de paciente ou nome de quem contratou chega ao financeiro.
+ */
+export async function carregarPacotesDoMes(supabase: Supabase, limites: LimitesDoMes): Promise<PacoteDoResumo[]> {
+  const inicio = limites.inicio.toISOString();
+  const fim = limites.fim.toISOString();
+  const { data, error } = await supabase
+    .from("packages")
+    .select("kind, sold_at, office_id, price_cents, fee_cents, net_cents, paid_at, cancelled_at")
+    .or(`and(sold_at.gte."${inicio}",sold_at.lt."${fim}"),and(paid_at.gte."${inicio}",paid_at.lt."${fim}")`)
+    .limit(2000);
+  if (error) throw new Error("Não foi possível carregar os pacotes do mês.");
+  return data.map((p) => ({ ...p, net_cents: p.net_cents ?? p.price_cents - p.fee_cents }));
 }

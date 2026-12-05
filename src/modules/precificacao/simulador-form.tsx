@@ -25,7 +25,7 @@ const sessoes = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "sessã
 export function SimuladorForm({
   iniciais = CAMPOS_INICIAIS,
   custosDoCadastro = false,
-  sugestoes = { custoPorSessao: [], taxas: [] },
+  sugestoes = { custoPorSessao: [], taxas: [], sublocacaoDoMes: 0 },
 }: {
   iniciais?: CamposSimulador;
   /** Os custos iniciais vieram do cadastro de consultórios (e não do exemplo). */
@@ -190,6 +190,20 @@ export function SimuladorForm({
                 Total: <strong className="tabular-nums">{totalCustos !== null ? formatBRL(totalCustos) : "—"}</strong>
               </p>
             </div>
+            <Field
+              label="Sublocação e outras entradas fixas por mês (R$)"
+              name="outrasEntradas"
+              value={campos.outrasEntradas}
+              onChange={set("outrasEntradas")}
+              inputMode="decimal"
+              placeholder="0,00"
+              hint={
+                sugestoes.sublocacaoDoMes
+                  ? `Abate dos custos. Preenchido com a sublocação prevista para este mês (${formatBRL(cents(sugestoes.sublocacaoDoMes))}).`
+                  : "Abate dos custos. Ex.: o que você recebe sublocando a sala."
+              }
+              error={erros.outrasEntradas}
+            />
             {limiteCustos && (
               <p id="simulador-limite-custos" className="text-xs text-ink-muted">
                 Limite de {MAX_CUSTOS} custos. Agrupe os menores numa linha só.
@@ -459,8 +473,9 @@ function Conteudo({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
         <p className="text-sm font-semibold text-ink-muted">Preço mínimo por sessão</p>
         <p className="text-4xl font-bold tracking-tight text-brand tabular-nums">{formatBRL(r.precoMinimo)}</p>
         <p className="text-sm text-ink-muted">
-          Paga {formatBRL(r.custosFixosMes)} de custos e entrega {formatBRL(meta)} por mês com{" "}
-          {sessoes(r.capacidade.sessoesRealizadasMes)}.
+          Paga {formatBRL(r.custosFixosMes)} de custos
+          {r.outrasEntradasMes > 0 ? ` (${formatBRL(r.outrasEntradasMes)} deles cobertos pela sublocação)` : ""} e
+          entrega {formatBRL(meta)} por mês com {sessoes(r.capacidade.sessoesRealizadasMes)}.
         </p>
       </div>
 

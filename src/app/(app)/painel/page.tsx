@@ -44,7 +44,7 @@ export default async function PainelPage() {
   const today = todayIn(tz);
   const in30 = addDays(today, 30);
 
-  const [todayRes, pendingRes, offices, patients, appointments] = await Promise.all([
+  const [todayRes, pendingRes, offices, patients, appointments, pendingPackages] = await Promise.all([
     supabase
       .from("appointments")
       .select(APPOINTMENT_COLUMNS)
@@ -60,10 +60,21 @@ export default async function PainelPage() {
     supabase.from("offices").select("id", { count: "exact", head: true }).is("archived_at", null),
     supabase.from("patients").select("id", { count: "exact", head: true }).is("archived_at", null),
     supabase.from("appointments").select("id", { count: "exact", head: true }),
+    // Pacotes vendidos e não pagos também estão a receber (uma entrada só).
+    supabase
+      .from("packages")
+      .select("net_cents, paid_at, expected_payment_on")
+      .is("paid_at", null)
+      .is("cancelled_at", null)
+      .lte("expected_payment_on", in30),
   ]);
 
   const todayRows: AgendaRow[] = todayRes.data ?? [];
-  const pending = toReceive(pendingRes.data ?? [], today, in30);
+  const pending = toReceive(
+    [...(pendingRes.data ?? []), ...(pendingPackages.data ?? []).map((p) => ({ ...p, status: "done" as const }))],
+    today,
+    in30,
+  );
   const done = firstStepsDone({
     offices: offices.count ?? 0,
     patients: patients.count ?? 0,

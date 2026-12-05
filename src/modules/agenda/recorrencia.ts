@@ -79,3 +79,16 @@ export function findClashes(slots: Slot[], existing: Busy[], ignoreIds: Readonly
   });
   return out;
 }
+
+/** Onde a marcação acontece: o tipo (consulta ou sublocação) e a sala. */
+export type BookingSpace = { kind: "session" | "room_rental"; office_id: string | null };
+
+/**
+ * Dois horários sobrepostos só batem se disputam a mesma coisa: duas consultas
+ * disputam o tempo da psicóloga (em qualquer sala); sublocação disputa a sala
+ * (bate com qualquer uso da mesma sala, mas não com consulta em outra sala ou online).
+ */
+export function competes(a: BookingSpace, b: BookingSpace): boolean {
+  if (a.kind === "session" && b.kind === "session") return true;
+  return a.office_id !== null && a.office_id === b.office_id;
+}

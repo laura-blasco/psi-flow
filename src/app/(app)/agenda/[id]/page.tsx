@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
@@ -32,7 +33,7 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
     supabase
       .from("appointments")
       .select(
-        "id, series_id, series:appointment_series(interval_weeks), patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, status, price_cents, fee_cents, net_cents, expected_payment_on, paid_at, notes, patient:patients(full_name)",
+        "id, series_id, series:appointment_series(interval_weeks), kind, package_id, package:packages(id, name, sessions_total, paid_at), patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, status, price_cents, fee_cents, net_cents, expected_payment_on, paid_at, notes, patient:patients(full_name)",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -77,7 +78,7 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
       />
 
       <Card className="space-y-4">
-        <StatusButtons id={appt.id} status={appt.status} paid={Boolean(appt.paid_at)} />
+        <StatusButtons id={appt.id} status={appt.status} paid={Boolean(appt.paid_at)} payable={!appt.package_id} />
         {series ? (
           <p className="text-sm text-ink-muted">
             Consulta {INTERVAL_LABEL[series.intervalWeeks] ?? "recorrente"}
@@ -89,30 +90,40 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
         ) : (
           appt.status !== "cancelled" && <RepeatButton id={appt.id} />
         )}
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-          <div>
-            <dt className="text-xs text-ink-muted">Valor</dt>
-            <dd className="font-semibold">{formatBRL(cents(appt.price_cents))}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-ink-muted">Taxa</dt>
-            <dd className="font-semibold">{formatBRL(cents(appt.fee_cents))}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-ink-muted">Líquido</dt>
-            <dd className="font-semibold">{formatBRL(cents(appt.net_cents ?? 0))}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-ink-muted">{appt.paid_at ? "Recebido em" : "Previsto para"}</dt>
-            <dd className="font-semibold">
-              {appt.paid_at
-                ? formatDayLabel(instantToZoned(appt.paid_at, tz).date)
-                : appt.expected_payment_on
-                  ? formatDayLabel(appt.expected_payment_on)
-                  : "—"}
-            </dd>
-          </div>
-        </dl>
+        {appt.package ? (
+          <p className="text-sm text-ink-muted">
+            Usa um encontro do pacote “{appt.package.name}”. O valor e o pagamento ficam no pacote, em{" "}
+            <Link href="/financeiro/pacotes" className="font-semibold text-brand underline">
+              Financeiro › Pacotes
+            </Link>
+            .
+          </p>
+        ) : (
+          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div>
+              <dt className="text-xs text-ink-muted">Valor</dt>
+              <dd className="font-semibold">{formatBRL(cents(appt.price_cents))}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-muted">Taxa</dt>
+              <dd className="font-semibold">{formatBRL(cents(appt.fee_cents))}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-muted">Líquido</dt>
+              <dd className="font-semibold">{formatBRL(cents(appt.net_cents ?? 0))}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-muted">{appt.paid_at ? "Recebido em" : "Previsto para"}</dt>
+              <dd className="font-semibold">
+                {appt.paid_at
+                  ? formatDayLabel(instantToZoned(appt.paid_at, tz).date)
+                  : appt.expected_payment_on
+                    ? formatDayLabel(appt.expected_payment_on)
+                    : "—"}
+              </dd>
+            </div>
+          </dl>
+        )}
       </Card>
 
       <Card>
@@ -132,6 +143,8 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
             durationMinutes: String(minutesBetween(appt.starts_at, appt.ends_at)),
             price: centsToInput(appt.price_cents),
             notes: appt.notes ?? "",
+            kind: appt.kind,
+            packageId: appt.package_id ?? undefined,
             series,
           }}
         />

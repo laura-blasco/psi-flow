@@ -46,7 +46,7 @@ export default async function NovaConsultaPage({ searchParams }: PageProps<"/age
       ? supabase
           .from("appointments")
           .select(
-            "patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, price_cents, notes",
+            "patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, price_cents, notes, kind, package_id",
           )
           .eq("id", copyParam)
           .maybeSingle()
@@ -85,8 +85,10 @@ export default async function NovaConsultaPage({ searchParams }: PageProps<"/age
         date: day,
         time: instantToZoned(source.starts_at, tz).time,
         durationMinutes: String(minutesBetween(source.starts_at, source.ends_at)),
-        price: centsToInput(source.price_cents),
+        price: source.package_id ? "" : centsToInput(source.price_cents),
         notes: source.notes ?? "",
+        kind: source.kind,
+        packageId: source.package_id ?? undefined,
       }
     : {
         patientId,

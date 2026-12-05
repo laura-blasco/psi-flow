@@ -7,13 +7,20 @@ import { cn } from "@/ui/cn";
 import { Disclosure } from "@/ui/disclosure";
 
 import type { CustosPrevistos } from "./custos";
-import type { EntradasDoMes } from "./entradas";
+import type { EntradasDoMes, OrigemDaEntrada } from "./entradas";
 import { mesParaTexto, rotuloDoMes, somarMeses, type Mes } from "./mes";
 import type { ResumoDoMes } from "./resumo";
 
-const sessoes = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "sessão" : "sessões"}`;
-/** "1 sessão feita", "2 sessões feitas": o adjetivo concorda com a quantidade. */
-const sessoesCom = (n: number, singular: string, plural: string) => `${sessoes(n)} ${n === 1 ? singular : plural}`;
+/** Entrada = consulta avulsa, sublocação ou pacote vendido (cada um é um lançamento). */
+const entradasTxt = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "entrada" : "entradas"}`;
+/** "1 entrada feita", "2 entradas feitas": o adjetivo concorda com a quantidade. */
+const entradasCom = (n: number, singular: string, plural: string) => `${entradasTxt(n)} ${n === 1 ? singular : plural}`;
+
+const ORIGENS: { chave: OrigemDaEntrada; rotulo: string }[] = [
+  { chave: "atendimentos", rotulo: "Consultas" },
+  { chave: "pacotes", rotulo: "Pacotes vendidos" },
+  { chave: "sublocacao", rotulo: "Sublocação de sala" },
+];
 
 /** Valor com sinal: negativos em laranja de alerta (bordô é a marca, não erro). */
 function Saldo({ valor, className }: { valor: Cents; className?: string }) {
@@ -107,25 +114,54 @@ export function CartaoEntradas({ entradas }: { entradas: EntradasDoMes | null })
             <dl className="space-y-3 text-sm">
               <Entrada
                 rotulo="Previsto"
-                detalhe={sessoesCom(entradas.previsto.quantidade, "agendada ou feita", "agendadas ou feitas")}
+                detalhe={entradasCom(entradas.previsto.quantidade, "agendada ou feita", "agendadas ou feitas")}
                 valor={entradas.previsto.liquido}
                 bruto={entradas.previsto.bruto}
               />
               <Entrada
                 rotulo="Realizado"
-                detalhe={sessoesCom(entradas.realizado.quantidade, "feita", "feitas")}
+                detalhe={entradasCom(entradas.realizado.quantidade, "feita", "feitas")}
                 valor={entradas.realizado.liquido}
                 bruto={entradas.realizado.bruto}
               />
               <Entrada rotulo="Recebido" detalhe="Marcado como pago neste mês" valor={entradas.recebido.liquido} />
               <Entrada
                 rotulo="A receber"
-                detalhe={sessoesCom(entradas.aReceber.quantidade, "feita e ainda não paga", "feitas e ainda não pagas")}
+                detalhe={entradasCom(
+                  entradas.aReceber.quantidade,
+                  "feita e ainda não paga",
+                  "feitas e ainda não pagas",
+                )}
                 valor={entradas.aReceber.liquido}
               />
             </dl>
-            {(entradas.previsto.taxas > 0 || entradas.faltas > 0 || entradas.cancelados > 0) && (
+            {(entradas.previstoPorOrigem.pacotes > 0 || entradas.previstoPorOrigem.sublocacao > 0) && (
+              <section aria-labelledby="titulo-origem" className="space-y-2 rounded-xl bg-surface p-3 shadow-inset">
+                <h3 id="titulo-origem" className="text-xs font-semibold text-ink-muted">
+                  De onde vem o previsto
+                </h3>
+                <dl className="space-y-1 text-sm">
+                  {ORIGENS.filter((o) => entradas.previstoPorOrigem[o.chave] > 0).map((o) => (
+                    <div key={o.chave} className="flex justify-between gap-3">
+                      <dt>{o.rotulo}</dt>
+                      <dd className="font-semibold tabular-nums">{formatBRL(entradas.previstoPorOrigem[o.chave])}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+            {(entradas.sessoesDePacote > 0 ||
+              entradas.previsto.taxas > 0 ||
+              entradas.faltas > 0 ||
+              entradas.cancelados > 0) && (
               <ul className="space-y-1 text-xs text-ink-muted">
+                {entradas.sessoesDePacote > 0 && (
+                  <li>
+                    {entradas.sessoesDePacote}{" "}
+                    {entradas.sessoesDePacote === 1 ? "consulta de pacote" : "consultas de pacote"} no mês (o valor
+                    entra uma vez, na venda do pacote).
+                  </li>
+                )}
                 {entradas.previsto.taxas > 0 && (
                   <li>Taxas de canais previstas: {formatBRL(entradas.previsto.taxas)} (já descontadas acima).</li>
                 )}

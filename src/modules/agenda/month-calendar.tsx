@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { cn } from "@/ui/cn";
 
-import { activeCount, consultasLabel, dayLoad } from "./calendario";
+import { activeCount, consultasLabel, dayLoad, occupiesAgenda } from "./calendario";
 import type { AgendaRow } from "./day-list";
 import { formatDayLabel, instantToZoned, monthGrid, sameMonth, type LocalDate } from "./time";
 
@@ -47,7 +47,7 @@ export function MonthCalendar({
       </div>
       <nav aria-label="Dias do mês" className="grid grid-cols-7 gap-1 sm:gap-2">
         {weeks.flat().map((d) => {
-          const rows = (byDay.get(d) ?? []).filter((r) => r.status !== "cancelled");
+          const rows = (byDay.get(d) ?? []).filter(occupiesAgenda);
           const count = rows.length;
           const inMonth = sameMonth(d, day);
           const selected = d === day;

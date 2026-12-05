@@ -18,6 +18,8 @@ export type CamposSimulador = {
   semanasPorAno: string;
   ocupacao: string;
   precoAtual: string;
+  /** Sublocação e outras entradas fixas por mês (abatem os custos). */
+  outrasEntradas: string;
 };
 
 export type ErrosCampos = Partial<Record<keyof CamposSimulador | `custo-${string}`, string>>;
@@ -39,16 +41,19 @@ export const CAMPOS_INICIAIS: CamposSimulador = {
   semanasPorAno: "46",
   ocupacao: "75",
   precoAtual: "",
+  outrasEntradas: "",
 };
 
 /**
  * Campos iniciais com os custos reais do cadastro no lugar do exemplo.
  * Sem nada cadastrado, mantém o exemplo para a pessoa ver como funciona.
  */
-export function camposComCustos(linhas: readonly CustoFixo[]): CamposSimulador {
-  if (linhas.length === 0) return CAMPOS_INICIAIS;
+export function camposComCustos(linhas: readonly CustoFixo[], outrasEntradas: Cents = cents(0)): CamposSimulador {
+  const outras = outrasEntradas > 0 ? centsToInput(outrasEntradas) : "";
+  if (linhas.length === 0) return { ...CAMPOS_INICIAIS, outrasEntradas: outras };
   return {
     ...CAMPOS_INICIAIS,
+    outrasEntradas: outras,
     custos: linhas.map((l, i) => ({
       id: l.origem.tipo === "consultorio" ? `consultorio-${l.origem.consultorioId}` : `cadastro-${l.origem.tipo}-${i}`,
       rotulo: l.rotulo,
@@ -101,6 +106,9 @@ export function lerCampos(
   const precoAtual = dinheiro(c.precoAtual);
   if (c.precoAtual.trim() !== "" && precoAtual === null) erros.precoAtual = "Valor inválido. Ex.: 150,00";
 
+  const outrasEntradas = dinheiro(c.outrasEntradas, cents(0));
+  if (outrasEntradas === null) erros.outrasEntradas = "Valor inválido. Ex.: 800,00";
+
   const bruta = {
     custosFixos,
     metaRendaMensal: exigir("meta", dinheiro(c.meta, cents(0)), "Valor inválido. Ex.: 6.000,00"),
@@ -114,6 +122,7 @@ export function lerCampos(
     semanasPorAno: exigir("semanasPorAno", inteiro(c.semanasPorAno), "Use um número inteiro."),
     ocupacaoBp: exigir("ocupacao", parsePercentToBps(c.ocupacao), "Percentual inválido. Ex.: 75"),
     ...(precoAtual !== null && precoAtual > 0 ? { precoAtual } : {}),
+    ...(outrasEntradas !== null && outrasEntradas > 0 ? { outrasEntradasMensais: outrasEntradas } : {}),
   };
 
   if (Object.keys(erros).length > 0) return { ok: false, erros };
@@ -128,6 +137,7 @@ export function lerCampos(
       duracaoSessaoMin: "duracaoSessao",
       intervaloMin: "intervalo",
       ocupacaoBp: "ocupacao",
+      outrasEntradasMensais: "outrasEntradas",
     };
     for (const issue of r.error.issues) {
       const chave = String(issue.path[0] ?? "");

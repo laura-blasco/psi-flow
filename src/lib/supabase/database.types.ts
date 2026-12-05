@@ -117,10 +117,12 @@ export type Database = {
           fee_cents: number;
           fee_fixed_cents: number;
           id: string;
+          kind: Database["public"]["Enums"]["service_kind"];
           modality: Database["public"]["Enums"]["appointment_modality"];
           net_cents: number | null;
           notes: string | null;
           office_id: string | null;
+          package_id: string | null;
           paid_at: string | null;
           patient_id: string | null;
           payout_days: number;
@@ -143,10 +145,12 @@ export type Database = {
           fee_cents?: number;
           fee_fixed_cents?: number;
           id?: string;
+          kind?: Database["public"]["Enums"]["service_kind"];
           modality?: Database["public"]["Enums"]["appointment_modality"];
           net_cents?: never;
           notes?: string | null;
           office_id?: string | null;
+          package_id?: string | null;
           paid_at?: string | null;
           patient_id?: string | null;
           payout_days?: number;
@@ -168,10 +172,12 @@ export type Database = {
           fee_cents?: number;
           fee_fixed_cents?: number;
           id?: string;
+          kind?: Database["public"]["Enums"]["service_kind"];
           modality?: Database["public"]["Enums"]["appointment_modality"];
           net_cents?: never;
           notes?: string | null;
           office_id?: string | null;
+          package_id?: string | null;
           paid_at?: string | null;
           patient_id?: string | null;
           payout_days?: number;
@@ -185,6 +191,13 @@ export type Database = {
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "appointments_package_fk";
+            columns: ["workspace_id", "package_id"];
+            isOneToOne: false;
+            referencedRelation: "packages";
+            referencedColumns: ["workspace_id", "id"];
+          },
           {
             foreignKeyName: "appointments_series_fk";
             columns: ["workspace_id", "series_id"];
@@ -486,6 +499,121 @@ export type Database = {
           },
         ];
       };
+      packages: {
+        Row: {
+          cancelled_at: string | null;
+          channel_id: string | null;
+          created_at: string;
+          expected_payment_on: string | null;
+          fee_bps: number;
+          fee_cents: number;
+          fee_fixed_cents: number;
+          id: string;
+          kind: Database["public"]["Enums"]["service_kind"];
+          name: string;
+          net_cents: number | null;
+          notes: string | null;
+          office_id: string | null;
+          paid_at: string | null;
+          patient_id: string | null;
+          payout_days: number;
+          price_cents: number;
+          service_id: string | null;
+          sessions_total: number;
+          sold_at: string;
+          title: string | null;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          cancelled_at?: string | null;
+          channel_id?: string | null;
+          created_at?: string;
+          expected_payment_on?: string | null;
+          fee_bps?: number;
+          fee_cents?: number;
+          fee_fixed_cents?: number;
+          id?: string;
+          kind?: Database["public"]["Enums"]["service_kind"];
+          name: string;
+          net_cents?: never;
+          notes?: string | null;
+          office_id?: string | null;
+          paid_at?: string | null;
+          patient_id?: string | null;
+          payout_days?: number;
+          price_cents: number;
+          service_id?: string | null;
+          sessions_total: number;
+          sold_at?: string;
+          title?: string | null;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          cancelled_at?: string | null;
+          channel_id?: string | null;
+          created_at?: string;
+          expected_payment_on?: string | null;
+          fee_bps?: number;
+          fee_cents?: number;
+          fee_fixed_cents?: number;
+          id?: string;
+          kind?: Database["public"]["Enums"]["service_kind"];
+          name?: string;
+          net_cents?: never;
+          notes?: string | null;
+          office_id?: string | null;
+          paid_at?: string | null;
+          patient_id?: string | null;
+          payout_days?: number;
+          price_cents?: number;
+          service_id?: string | null;
+          sessions_total?: number;
+          sold_at?: string;
+          title?: string | null;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "packages_workspace_id_channel_id_fkey";
+            columns: ["workspace_id", "channel_id"];
+            isOneToOne: false;
+            referencedRelation: "channels";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "packages_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "packages_workspace_id_office_id_fkey";
+            columns: ["workspace_id", "office_id"];
+            isOneToOne: false;
+            referencedRelation: "offices";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "packages_workspace_id_patient_id_fkey";
+            columns: ["workspace_id", "patient_id"];
+            isOneToOne: false;
+            referencedRelation: "patients";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "packages_workspace_id_service_id_fkey";
+            columns: ["workspace_id", "service_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["workspace_id", "id"];
+          },
+        ];
+      };
       patient_links: {
         Row: {
           created_at: string;
@@ -657,8 +785,12 @@ export type Database = {
           created_at: string;
           duration_minutes: number;
           id: string;
+          kind: Database["public"]["Enums"]["service_kind"];
           name: string;
+          office_id: string | null;
+          package_sessions: number | null;
           price_cents: number;
+          pricing: Database["public"]["Enums"]["service_pricing"];
           updated_at: string;
           workspace_id: string;
         };
@@ -668,8 +800,12 @@ export type Database = {
           created_at?: string;
           duration_minutes?: number;
           id?: string;
+          kind?: Database["public"]["Enums"]["service_kind"];
           name: string;
+          office_id?: string | null;
+          package_sessions?: number | null;
           price_cents: number;
+          pricing?: Database["public"]["Enums"]["service_pricing"];
           updated_at?: string;
           workspace_id: string;
         };
@@ -678,12 +814,23 @@ export type Database = {
           created_at?: string;
           duration_minutes?: number;
           id?: string;
+          kind?: Database["public"]["Enums"]["service_kind"];
           name?: string;
+          office_id?: string | null;
+          package_sessions?: number | null;
           price_cents?: number;
+          pricing?: Database["public"]["Enums"]["service_pricing"];
           updated_at?: string;
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "services_office_fk";
+            columns: ["workspace_id", "office_id"];
+            isOneToOne: false;
+            referencedRelation: "offices";
+            referencedColumns: ["workspace_id", "id"];
+          },
           {
             foreignKeyName: "services_workspace_id_fkey";
             columns: ["workspace_id"];
@@ -772,6 +919,8 @@ export type Database = {
       cost_recurrence: "monthly" | "yearly";
       office_kind: "own" | "hourly" | "virtual";
       patient_link_kind: "document" | "useful";
+      service_kind: "session" | "room_rental";
+      service_pricing: "per_session" | "per_hour" | "package";
       workspace_role: "owner" | "member";
     };
     CompositeTypes: {
@@ -890,6 +1039,8 @@ export const Constants = {
       cost_recurrence: ["monthly", "yearly"],
       office_kind: ["own", "hourly", "virtual"],
       patient_link_kind: ["document", "useful"],
+      service_kind: ["session", "room_rental"],
+      service_pricing: ["per_session", "per_hour", "package"],
       workspace_role: ["owner", "member"],
     },
   },

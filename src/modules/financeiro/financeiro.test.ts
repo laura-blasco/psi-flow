@@ -4,7 +4,7 @@ import { cents } from "@/lib/format/money";
 import { simular, type EntradaSimulador } from "@/modules/precificacao/simulador";
 
 import { custosParaSimulador, custosPrevistos, type CustoDoResumo } from "./custos";
-import { entradasDoMes, type AtendimentoDoResumo } from "./entradas";
+import { entradasDoMes, type AtendimentoDoResumo, type PacoteDoResumo } from "./entradas";
 import { limitesDoMes } from "./mes";
 import { resumoDoMes } from "./resumo";
 
@@ -144,5 +144,70 @@ describe("entradas do mês", () => {
     const r = resumoDoMes(custosPrevistos(consultorios, custos), vazio);
     expect(r.porConsultorio).toHaveLength(2);
     expect(r.sobraPrevista).toBe(-180000);
+  });
+});
+
+function pacote(p: Partial<PacoteDoResumo>): PacoteDoResumo {
+  return {
+    kind: "session",
+    sold_at: "2026-12-03T13:00:00Z",
+    office_id: "centro",
+    price_cents: 60000,
+    fee_cents: 0,
+    net_cents: 60000,
+    paid_at: null,
+    cancelled_at: null,
+    ...p,
+  };
+}
+
+describe("pacotes e sublocação no mês", () => {
+  const atendimentos = [
+    at({ status: "done", paid_at: "2026-12-10T15:00:00Z" }), // sessão comum paga
+    // 4 encontros do pacote: valor zero, não somam dinheiro.
+    at({ status: "done", price_cents: 0, net_cents: 0, package_id: "p1" }),
+    at({ status: "no_show", price_cents: 0, net_cents: 0, package_id: "p1" }),
+    at({ status: "scheduled", price_cents: 0, net_cents: 0, package_id: "p1" }),
+    at({ status: "cancelled", price_cents: 0, net_cents: 0, package_id: "p1" }),
+    // Sublocação de 4 h a R$ 40/h na Sala Centro, realizada e não paga.
+    at({ status: "done", kind: "room_rental", price_cents: 16000, net_cents: 16000 }),
+  ];
+  const pacotes = [
+    pacote({ paid_at: "2026-12-03T14:00:00Z", fee_cents: 3000, net_cents: 57000 }), // vendido e pago em dezembro
+    pacote({ sold_at: "2026-12-20T13:00:00Z" }), // vendido, ainda não pago
+    pacote({ sold_at: "2026-12-21T13:00:00Z", cancelled_at: "2026-12-22T13:00:00Z" }), // cancelado sem pagar
+    pacote({ sold_at: "2026-11-25T13:00:00Z", paid_at: "2026-12-01T13:00:00Z" }), // de novembro, pago em dezembro
+    pacote({ kind: "room_rental", price_cents: 40000, net_cents: 40000 }), // turnos sublocados
+  ];
+  const e = entradasDoMes(atendimentos, dez, pacotes);
+
+  it("pacote é uma entrada só; as consultas dele não somam de novo", () => {
+    expect(e.previsto.liquido).toBe(20000 + 16000 + 57000 + 60000 + 40000);
+    expect(e.previsto.quantidade).toBe(5);
+    expect(e.sessoesDePacote).toBe(3);
+  });
+
+  it("separa o previsto por origem", () => {
+    expect(e.previstoPorOrigem).toEqual({ atendimentos: 20000, pacotes: 57000 + 60000, sublocacao: 16000 + 40000 });
+  });
+
+  it("pacote não pago fica a receber; cancelado sem pagar sai", () => {
+    expect(e.aReceber.liquido).toBe(16000 + 60000 + 40000);
+    expect(e.realizado.quantidade).toBe(5);
+  });
+
+  it("recebido pela data do pagamento, também para pacote de outro mês", () => {
+    expect(e.recebido.liquido).toBe(20000 + 57000 + 60000);
+  });
+
+  it("faltas e cancelamentos contam consultas, não pacotes", () => {
+    expect(e.faltas).toBe(1);
+    expect(e.cancelados).toBe(1);
+  });
+
+  it("sublocação ajuda a pagar o consultório", () => {
+    const r = resumoDoMes(custosPrevistos(consultorios, custos), e);
+    const centro = r.porConsultorio.find((o) => o.consultorioId === "centro");
+    expect(centro?.entradasPrevistas).toBe(e.previsto.liquido);
   });
 });

@@ -35,11 +35,14 @@ export function StatusButtons({
   status,
   paid,
   compact = false,
+  payable = true,
 }: {
   id: string;
   status: AppointmentStatus;
   paid: boolean;
   compact?: boolean;
+  /** Consulta de pacote não tem "Paga": o pagamento é do pacote. */
+  payable?: boolean;
 }) {
   const statusForm = (target: AppointmentStatus, label: string, Icon: typeof Check) => {
     const active = status === target;
@@ -59,14 +62,16 @@ export function StatusButtons({
     <div className="flex flex-wrap gap-2">
       {statusForm("done", "Realizada", Check)}
       {statusForm("no_show", "Falta", UserX)}
-      <form action={setAppointmentPaid}>
-        <input type="hidden" name="id" value={id} />
-        <input type="hidden" name="paid" value={paid ? "false" : "true"} />
-        <Chip active={paid} label={paid ? "Desfazer: paga" : "Marcar como paga"}>
-          <CircleDollarSign aria-hidden className="size-4" />
-          Paga
-        </Chip>
-      </form>
+      {payable && (
+        <form action={setAppointmentPaid}>
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="paid" value={paid ? "false" : "true"} />
+          <Chip active={paid} label={paid ? "Desfazer: paga" : "Marcar como paga"}>
+            <CircleDollarSign aria-hidden className="size-4" />
+            Paga
+          </Chip>
+        </form>
+      )}
       {!compact && statusForm("cancelled", "Cancelada", Ban)}
     </div>
   );
