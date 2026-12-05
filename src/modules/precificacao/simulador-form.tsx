@@ -21,6 +21,15 @@ import { simular, somarCustos, type EntradaSimulador, type ResultadoSimulador } 
 const MAX_CUSTOS = 50;
 const ID_ADICIONAR = "simulador-adicionar-custo";
 
+/** De onde veio o valor pré-preenchido em "outras entradas". */
+function dicaOutrasEntradas(s: SugestoesDoSimulador): string {
+  const partes: string[] = [];
+  if (s.sublocacaoDoMes) partes.push(`sublocação prevista ${formatBRL(cents(s.sublocacaoDoMes))}`);
+  if (s.avulsasDoMes) partes.push(`entradas avulsas ${formatBRL(cents(s.avulsasDoMes))}`);
+  if (partes.length === 0) return "Abate dos custos. Ex.: o que você recebe sublocando a sala.";
+  return `Abate dos custos. Preenchido com este mês: ${partes.join(" + ")}.`;
+}
+
 const sessoes = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "sessão" : "sessões"}`;
 
 export function SimuladorForm({
@@ -197,11 +206,7 @@ export function SimuladorForm({
               onChange={set("outrasEntradas")}
               inputMode="decimal"
               placeholder="0,00"
-              hint={
-                sugestoes.sublocacaoDoMes
-                  ? `Abate dos custos. Preenchido com a sublocação prevista para este mês (${formatBRL(cents(sugestoes.sublocacaoDoMes))}).`
-                  : "Abate dos custos. Ex.: o que você recebe sublocando a sala."
-              }
+              hint={dicaOutrasEntradas(sugestoes)}
               error={erros.outrasEntradas}
             />
             {limiteCustos && (
@@ -474,7 +479,7 @@ function Conteudo({ r, meta }: { r: ResultadoSimulador; meta: Cents }) {
         <p className="text-4xl font-bold tracking-tight text-brand tabular-nums">{formatBRL(r.precoMinimo)}</p>
         <p className="text-sm text-ink-muted">
           Paga {formatBRL(r.custosFixosMes)} de custos
-          {r.outrasEntradasMes > 0 ? ` (${formatBRL(r.outrasEntradasMes)} deles cobertos pela sublocação)` : ""} e
+          {r.outrasEntradasMes > 0 ? ` (${formatBRL(r.outrasEntradasMes)} deles cobertos por outras entradas)` : ""} e
           entrega {formatBRL(meta)} por mês com {sessoes(r.capacidade.sessoesRealizadasMes)}.
         </p>
       </div>

@@ -188,7 +188,12 @@ describe("pacotes e sublocação no mês", () => {
   });
 
   it("separa o previsto por origem", () => {
-    expect(e.previstoPorOrigem).toEqual({ atendimentos: 20000, pacotes: 57000 + 60000, sublocacao: 16000 + 40000 });
+    expect(e.previstoPorOrigem).toEqual({
+      atendimentos: 20000,
+      pacotes: 57000 + 60000,
+      sublocacao: 16000 + 40000,
+      avulsos: 0,
+    });
   });
 
   it("pacote não pago fica a receber; cancelado sem pagar sai", () => {

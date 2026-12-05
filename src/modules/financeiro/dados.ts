@@ -31,6 +31,8 @@ export type SugestoesDoSimulador = {
   taxas: { rotulo: string; bps: number }[];
   /** Sublocação líquida prevista no mês atual (atendimentos e pacotes de sublocação). */
   sublocacaoDoMes: number;
+  /** Entradas avulsas lançadas no mês atual (líquidas). */
+  avulsasDoMes?: number;
 };
 
 /** Valores do cadastro que podem preencher o simulador com um toque. */
@@ -86,4 +88,31 @@ export async function carregarPacotesDoMes(supabase: Supabase, limites: LimitesD
     .limit(2000);
   if (error) throw new Error("Não foi possível carregar os pacotes do mês.");
   return data.map((p) => ({ ...p, net_cents: p.net_cents ?? p.price_cents - p.fee_cents }));
+}
+
+export type LancamentoDaLista = {
+  id: string;
+  direction: "in" | "out";
+  amount_cents: number;
+  occurred_on: string;
+  category: string | null;
+  description: string | null;
+  office_id: string | null;
+};
+
+/** Lançamentos avulsos com data no mês, do mais recente para o mais antigo. */
+export async function carregarLancamentosDoMes(
+  supabase: Supabase,
+  limites: LimitesDoMes,
+): Promise<LancamentoDaLista[]> {
+  const { data, error } = await supabase
+    .from("cash_entries")
+    .select("id, direction, amount_cents, occurred_on, category, description, office_id")
+    .gte("occurred_on", limites.primeiroDia)
+    .lt("occurred_on", limites.primeiroDiaSeguinte)
+    .order("occurred_on", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(2000);
+  if (error) throw new Error("Não foi possível carregar os lançamentos do mês.");
+  return data.map((l) => ({ ...l, direction: l.direction === "out" ? "out" : "in" }));
 }

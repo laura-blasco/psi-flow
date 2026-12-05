@@ -1,11 +1,18 @@
-import { Calculator, ChevronRight, Package } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Calculator, ChevronRight, ListOrdered, Package } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { requireWorkspace } from "@/lib/auth/current-workspace";
-import { carregarCustosPrevistos, carregarEntradasDoMes, carregarPacotesDoMes } from "@/modules/financeiro/dados";
+import { todayIn } from "@/modules/agenda/time";
+import {
+  carregarCustosPrevistos,
+  carregarEntradasDoMes,
+  carregarLancamentosDoMes,
+  carregarPacotesDoMes,
+} from "@/modules/financeiro/dados";
 import { entradasDoMes } from "@/modules/financeiro/entradas";
-import { limitesDoMes, mesAtual, parseMes } from "@/modules/financeiro/mes";
+import { custosComSaidas, saidasDoMes } from "@/modules/financeiro/lancamentos";
+import { limitesDoMes, mesAtual, mesParaTexto, parseMes } from "@/modules/financeiro/mes";
 import { resumoDoMes } from "@/modules/financeiro/resumo";
 import { CartaoEntradas, CartaoResumo, NavegacaoDoMes, PorConsultorio } from "@/modules/financeiro/resumo-do-mes";
 import { Card } from "@/ui/card";
@@ -20,23 +27,56 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
   const mes = parseMes(params.mes) ?? atual;
   const limites = limitesDoMes(mes, workspace.timezone);
 
-  const [custos, atendimentos, pacotes] = await Promise.all([
+  const [custosFixos, atendimentos, pacotes, lancamentos] = await Promise.all([
     carregarCustosPrevistos(supabase),
     carregarEntradasDoMes(supabase, limites),
     carregarPacotesDoMes(supabase, limites),
+    carregarLancamentosDoMes(supabase, limites),
   ]);
-  const entradas = entradasDoMes(atendimentos, limites, pacotes);
+  const saidas = saidasDoMes(lancamentos, limites);
+  const custos = custosComSaidas(custosFixos, saidas);
+  const entradas = entradasDoMes(atendimentos, limites, pacotes, { lancamentos, hoje: todayIn(workspace.timezone) });
   const resumo = resumoDoMes(custos, entradas);
-  const temEntradas = atendimentos.length > 0 || pacotes.length > 0;
+  const temEntradas = atendimentos.length > 0 || pacotes.length > 0 || entradas.previstoPorOrigem.avulsos > 0;
+  const mesNaUrl = `mes=${mesParaTexto(mes)}`;
 
   return (
     <div className="space-y-6">
       <PageHeader title="Financeiro" eyebrow="Resumo do mês" />
       <NavegacaoDoMes mes={mes} atual={atual} />
 
+      <section aria-labelledby="titulo-lancar" className="space-y-2">
+        <h2 id="titulo-lancar" className="sr-only">
+          Lançar entrada ou saída avulsa
+        </h2>
+        <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
+          <Link
+            href="/financeiro/lancamentos?tipo=entrada&novo=1#novo"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand px-5 text-sm font-semibold text-on-brand shadow-brand transition-all hover:-translate-y-0.5 hover:bg-brand-strong active:scale-[0.97]"
+          >
+            <ArrowDownLeft aria-hidden className="size-4" /> Lançar entrada
+          </Link>
+          <Link
+            href="/financeiro/lancamentos?tipo=saida&novo=1#novo"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-surface-raised px-5 text-sm font-semibold text-brand shadow-raised-sm ring-1 ring-hairline transition-all ring-inset hover:-translate-y-0.5 hover:text-brand-strong active:scale-[0.97]"
+          >
+            <ArrowUpRight aria-hidden className="size-4" /> Lançar saída
+          </Link>
+          <Link
+            href={`/financeiro/lancamentos?${mesNaUrl}`}
+            className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-medium text-brand underline-offset-4 hover:underline sm:ml-auto"
+          >
+            <ListOrdered aria-hidden className="size-4" />
+            {lancamentos.length > 0
+              ? `Ver ${lancamentos.length} ${lancamentos.length === 1 ? "lançamento avulso" : "lançamentos avulsos"} do mês`
+              : "Entradas e saídas avulsas do mês"}
+          </Link>
+        </div>
+      </section>
+
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="min-w-0 space-y-6 lg:col-span-7">
-          <CartaoResumo resumo={resumo} temEntradas={temEntradas} />
+          <CartaoResumo resumo={resumo} temEntradas={temEntradas} saidasAvulsas={saidas.total} />
           <PorConsultorio resumo={resumo} custos={custos} temEntradas={temEntradas} />
         </div>
         <div className="min-w-0 space-y-6 lg:col-span-5">

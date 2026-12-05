@@ -11,7 +11,7 @@ import type { EntradasDoMes, OrigemDaEntrada } from "./entradas";
 import { mesParaTexto, rotuloDoMes, somarMeses, type Mes } from "./mes";
 import type { ResumoDoMes } from "./resumo";
 
-/** Entrada = consulta avulsa, sublocação ou pacote vendido (cada um é um lançamento). */
+/** Entrada = atendimento, sublocação, pacote vendido ou entrada avulsa (cada um é um lançamento). */
 const entradasTxt = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "entrada" : "entradas"}`;
 /** "1 entrada feita", "2 entradas feitas": o adjetivo concorda com a quantidade. */
 const entradasCom = (n: number, singular: string, plural: string) => `${entradasTxt(n)} ${n === 1 ? singular : plural}`;
@@ -20,6 +20,7 @@ const ORIGENS: { chave: OrigemDaEntrada; rotulo: string }[] = [
   { chave: "atendimentos", rotulo: "Atendimentos" },
   { chave: "pacotes", rotulo: "Pacotes vendidos" },
   { chave: "sublocacao", rotulo: "Sublocação de sala" },
+  { chave: "avulsos", rotulo: "Entradas avulsas" },
 ];
 
 /** Valor com sinal: negativos em laranja de alerta (bordô é a marca, não erro). */
@@ -32,7 +33,7 @@ function Saldo({ valor, className }: { valor: Cents; className?: string }) {
   );
 }
 
-export function NavegacaoDoMes({ mes, atual }: { mes: Mes; atual: Mes }) {
+export function NavegacaoDoMes({ mes, atual, base = "/financeiro" }: { mes: Mes; atual: Mes; base?: string }) {
   const anterior = somarMeses(mes, -1);
   const proximo = somarMeses(mes, 1);
   const ehAtual = mes.ano === atual.ano && mes.mes === atual.mes;
@@ -40,7 +41,7 @@ export function NavegacaoDoMes({ mes, atual }: { mes: Mes; atual: Mes }) {
     "flex size-11 items-center justify-center rounded-xl border border-hairline bg-surface text-brand shadow-raised-sm hover:bg-surface-raised";
   return (
     <nav aria-label="Escolher mês" className="flex items-center gap-2">
-      <Link href={`/financeiro?mes=${mesParaTexto(anterior)}`} className={seta} aria-label={rotuloDoMes(anterior)}>
+      <Link href={`${base}?mes=${mesParaTexto(anterior)}`} className={seta} aria-label={rotuloDoMes(anterior)}>
         <ChevronLeft aria-hidden className="size-5" />
       </Link>
       <div className="min-w-0 flex-1 text-center">
@@ -49,21 +50,30 @@ export function NavegacaoDoMes({ mes, atual }: { mes: Mes; atual: Mes }) {
         </p>
         {!ehAtual && (
           <Link
-            href="/financeiro"
+            href={base}
             className="inline-flex min-h-11 items-center text-xs font-medium text-brand underline-offset-4 hover:underline"
           >
             Voltar para este mês
           </Link>
         )}
       </div>
-      <Link href={`/financeiro?mes=${mesParaTexto(proximo)}`} className={seta} aria-label={rotuloDoMes(proximo)}>
+      <Link href={`${base}?mes=${mesParaTexto(proximo)}`} className={seta} aria-label={rotuloDoMes(proximo)}>
         <ChevronRight aria-hidden className="size-5" />
       </Link>
     </nav>
   );
 }
 
-export function CartaoResumo({ resumo, temEntradas }: { resumo: ResumoDoMes; temEntradas: boolean }) {
+export function CartaoResumo({
+  resumo,
+  temEntradas,
+  saidasAvulsas = cents(0),
+}: {
+  resumo: ResumoDoMes;
+  temEntradas: boolean;
+  /** Parte dos custos do mês que veio de saídas avulsas. */
+  saidasAvulsas?: Cents;
+}) {
   return (
     <Card className="space-y-4">
       <div className="space-y-1">
@@ -78,6 +88,9 @@ export function CartaoResumo({ resumo, temEntradas }: { resumo: ResumoDoMes; tem
         <Linha rotulo="Custos do mês" valor={formatBRL(resumo.custos)} />
         <Linha rotulo="Já recebido" valor={temEntradas ? formatBRL(resumo.recebido) : "—"} />
       </dl>
+      {saidasAvulsas > 0 && (
+        <p className="text-xs text-ink-muted">Os custos do mês incluem {formatBRL(saidasAvulsas)} de saídas avulsas.</p>
+      )}
     </Card>
   );
 }
@@ -135,7 +148,7 @@ export function CartaoEntradas({ entradas }: { entradas: EntradasDoMes | null })
                 valor={entradas.aReceber.liquido}
               />
             </dl>
-            {(entradas.previstoPorOrigem.pacotes > 0 || entradas.previstoPorOrigem.sublocacao > 0) && (
+            {ORIGENS.some((o) => o.chave !== "atendimentos" && entradas.previstoPorOrigem[o.chave] > 0) && (
               <section aria-labelledby="titulo-origem" className="space-y-2 rounded-xl bg-surface p-3 shadow-inset">
                 <h3 id="titulo-origem" className="text-xs font-semibold text-ink-muted">
                   De onde vem o previsto
