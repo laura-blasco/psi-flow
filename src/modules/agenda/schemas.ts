@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { intField, optionalMoneyField, optionalText, uuid } from "@/lib/forms/form-state";
 
+import { MAX_PACKAGE_SESSIONS, MIN_PACKAGE_SESSIONS } from "./pacote-marcacao";
 import { MAX_OCCURRENCES } from "./recorrencia";
 import { isLocalDate, isLocalTime } from "./time";
 
@@ -29,10 +30,26 @@ export const appointmentSchema = z
     newPatientName: optionalText(160),
     title: optionalText(120),
     serviceId: optionalId,
-    /** Consulta ou sublocação de sala (o serviço escolhido tem a palavra final). */
+    /** Atendimento ou sublocação de sala (o serviço escolhido tem a palavra final). */
     kind: z.enum(["session", "room_rental"]).optional().default("session"),
     /** Pacote usado. Vazio com serviço de pacote = criar o pacote ao marcar. */
     packageId: optionalId,
+    /**
+     * Encontros do pacote (novo ou o escolhido). O cadastro do serviço só
+     * pré-preenche: dá para mudar na hora de marcar. Vazio = não mexe.
+     */
+    packageSessions: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => (v ? v : undefined))
+      .pipe(
+        intField(
+          MIN_PACKAGE_SESSIONS,
+          MAX_PACKAGE_SESSIONS,
+          `Entre ${MIN_PACKAGE_SESSIONS} e ${MAX_PACKAGE_SESSIONS} encontros.`,
+        ).optional(),
+      ),
     officeId: optionalId,
     channelId: optionalId,
     modality: z.enum(["in_person", "online"], { error: "Escolha online ou presencial." }),
@@ -45,34 +62,38 @@ export const appointmentSchema = z
       .optional()
       .transform((v) => (v ? v : undefined))
       .pipe(intField(5, 720, "Duração entre 5 e 720 minutos.").optional()),
-    /** Vazio = valor do serviço. */
+    /** Vazio = valor do serviço. Com pacote, é o valor do pacote inteiro. */
     price: optionalMoneyField(),
     notes: optionalText(500),
     /** Repetir: "" = não, "1" = semanal, "2" = quinzenal (só ao marcar). */
     repeat: z.enum(["", "1", "2"]).optional().default(""),
-    /** Termina depois de N consultas ou numa data. */
+    /** Termina depois de N atendimentos ou numa data. */
     endKind: z.enum(["count", "until"]).optional().default("count"),
     count: z
       .string()
       .trim()
       .optional()
       .transform((v) => (v ? v : undefined))
-      .pipe(intField(2, MAX_OCCURRENCES, `Entre 2 e ${MAX_OCCURRENCES} consultas.`).optional()),
+      .pipe(intField(2, MAX_OCCURRENCES, `Entre 2 e ${MAX_OCCURRENCES} atendimentos.`).optional()),
     until: z
       .string()
       .trim()
       .optional()
       .transform((v) => (v ? v : undefined)),
-    /** Ao editar consulta de uma série: só esta ou esta e as próximas. */
+    /** Ao editar atendimento de uma série: só esta ou esta e as próximas. */
     scope: z.enum(["one", "following"]).optional().default("one"),
   })
   .superRefine((v, ctx) => {
     if (!v.patientId && !v.newPatientName && !v.title) {
-      ctx.addIssue({ code: "custom", path: ["title"], message: "Escolha a paciente ou dê um nome à consulta avulsa." });
+      ctx.addIssue({
+        code: "custom",
+        path: ["title"],
+        message: "Escolha a paciente ou dê um nome ao atendimento avulso.",
+      });
     }
     if (!v.repeat || v.id) return;
     if (v.endKind === "count" && v.count === undefined) {
-      ctx.addIssue({ code: "custom", path: ["count"], message: "Quantas consultas? Exemplo: 10" });
+      ctx.addIssue({ code: "custom", path: ["count"], message: "Quantos atendimentos? Exemplo: 10" });
     }
     if (v.endKind === "until") {
       if (!v.until || !isLocalDate(v.until)) {

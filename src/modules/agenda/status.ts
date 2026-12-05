@@ -4,10 +4,10 @@ export type AppointmentStatus = Database["public"]["Enums"]["appointment_status"
 export type AppointmentModality = Database["public"]["Enums"]["appointment_modality"];
 
 export const STATUS_LABEL: Record<AppointmentStatus, string> = {
-  scheduled: "Agendada",
-  done: "Realizada",
+  scheduled: "Agendado",
+  done: "Realizado",
   no_show: "Falta",
-  cancelled: "Cancelada",
+  cancelled: "Cancelado",
 };
 
 export const MODALITY_LABEL: Record<AppointmentModality, string> = {
@@ -16,8 +16,8 @@ export const MODALITY_LABEL: Record<AppointmentModality, string> = {
 };
 
 /**
- * Consulta que conta como receita prevista. Mesma regra do Financeiro:
- * agendada ou realizada conta; falta ou cancelada só se foi paga.
+ * Atendimento que conta como receita prevista. Mesma regra do Financeiro:
+ * agendado ou realizado conta; falta ou cancelado só se foi pago.
  */
 export function countsAsRevenue(status: AppointmentStatus, paid: boolean): boolean {
   return status === "scheduled" || status === "done" || paid;

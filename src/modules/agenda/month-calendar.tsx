@@ -2,9 +2,9 @@ import Link from "next/link";
 
 import { cn } from "@/ui/cn";
 
-import { activeCount, consultasLabel, dayLoad, occupiesAgenda } from "./calendario";
+import { activeCount, atendimentosLabel, dayLoad, occupiesAgenda } from "./calendario";
 import type { AgendaRow } from "./day-list";
-import { formatDayLabel, instantToZoned, monthGrid, sameMonth, type LocalDate } from "./time";
+import { formatDayLabel, instantToZoned, isWeekend, monthGrid, sameMonth, type LocalDate } from "./time";
 
 const WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
 
@@ -12,9 +12,9 @@ const WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
 const loadTone = ["bg-surface-sunken/70", "bg-surface-sunken/70", "bg-peach/45", "bg-blush/70"] as const;
 
 /**
- * Calendário do mês: segunda a domingo, com a quantidade de consultas de cada
- * dia e um tom mais forte nos dias mais cheios. Tocar num dia mostra a lista
- * dele logo abaixo. Em telas largas, cada dia mostra as primeiras consultas.
+ * Calendário do mês: segunda a domingo (sábado e domingo em cinza), com a
+ * quantidade de atendimentos de cada dia e um tom mais forte nos dias mais cheios. Tocar num dia mostra a lista
+ * dele logo abaixo. Em telas largas, cada dia mostra os primeiros atendimentos.
  */
 export function MonthCalendar({
   day,
@@ -39,8 +39,11 @@ export function MonthCalendar({
   return (
     <div className="rounded-3xl border border-hairline bg-surface p-2 shadow-raised sm:p-3">
       <div aria-hidden className="mb-1 grid grid-cols-7 gap-1 sm:gap-2">
-        {WEEKDAYS.map((w) => (
-          <span key={w} className="py-1 text-center text-xs font-semibold text-ink-muted">
+        {WEEKDAYS.map((w, i) => (
+          <span
+            key={w}
+            className={cn("rounded-md py-1 text-center text-xs font-semibold text-ink-muted", i >= 5 && "bg-weekend")}
+          >
             {w}
           </span>
         ))}
@@ -52,6 +55,7 @@ export function MonthCalendar({
           const inMonth = sameMonth(d, day);
           const selected = d === day;
           const isToday = d === today;
+          const weekend = isWeekend(d);
           return (
             <Link
               key={d}
@@ -59,14 +63,17 @@ export function MonthCalendar({
               replace
               scroll={false}
               aria-current={selected ? "date" : undefined}
-              aria-label={`${formatDayLabel(d)}${isToday ? " (hoje)" : ""}, ${consultasLabel(count)}`}
+              aria-label={`${formatDayLabel(d)}${isToday ? " (hoje)" : ""}${weekend ? ", fim de semana" : ""}, ${atendimentosLabel(count)}`}
               className={cn(
                 "flex min-h-14 flex-col items-center gap-0.5 rounded-xl p-1 transition-all sm:min-h-24 sm:items-stretch sm:p-2",
                 selected
                   ? "bg-brand text-on-brand shadow-brand"
                   : inMonth
-                    ? `${loadTone[dayLoad(count, busiest)]} hover:bg-brand-soft`
-                    : "bg-transparent text-ink-muted",
+                    ? // Fim de semana em cinza; dia cheio continua com o tom de carga.
+                      `${weekend && dayLoad(count, busiest) < 2 ? "bg-weekend" : loadTone[dayLoad(count, busiest)]} hover:bg-brand-soft`
+                    : weekend
+                      ? "bg-weekend/60 text-ink-muted"
+                      : "bg-transparent text-ink-muted",
                 isToday && !selected && "ring-2 ring-brand/50",
               )}
             >
@@ -84,7 +91,7 @@ export function MonthCalendar({
                   </span>
                 )}
               </span>
-              {/* Celular: só o número de consultas. */}
+              {/* Celular: só o número de atendimentos. */}
               <span
                 aria-hidden
                 className={cn(
@@ -94,7 +101,7 @@ export function MonthCalendar({
               >
                 {count || 0}
               </span>
-              {/* Telas largas: as primeiras consultas do dia. */}
+              {/* Telas largas: os primeiros atendimentos do dia. */}
               <span aria-hidden className="hidden space-y-0.5 sm:block">
                 {rows.slice(0, 3).map((r) => (
                   <span

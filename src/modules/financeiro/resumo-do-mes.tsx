@@ -17,7 +17,7 @@ const entradasTxt = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "en
 const entradasCom = (n: number, singular: string, plural: string) => `${entradasTxt(n)} ${n === 1 ? singular : plural}`;
 
 const ORIGENS: { chave: OrigemDaEntrada; rotulo: string }[] = [
-  { chave: "atendimentos", rotulo: "Consultas" },
+  { chave: "atendimentos", rotulo: "Atendimentos" },
   { chave: "pacotes", rotulo: "Pacotes vendidos" },
   { chave: "sublocacao", rotulo: "Sublocação de sala" },
 ];
@@ -158,8 +158,8 @@ export function CartaoEntradas({ entradas }: { entradas: EntradasDoMes | null })
                 {entradas.sessoesDePacote > 0 && (
                   <li>
                     {entradas.sessoesDePacote}{" "}
-                    {entradas.sessoesDePacote === 1 ? "consulta de pacote" : "consultas de pacote"} no mês (o valor
-                    entra uma vez, na venda do pacote).
+                    {entradas.sessoesDePacote === 1 ? "atendimento de pacote" : "atendimentos de pacote"} no mês (o
+                    valor entra uma vez, na venda do pacote).
                   </li>
                 )}
                 {entradas.previsto.taxas > 0 && (

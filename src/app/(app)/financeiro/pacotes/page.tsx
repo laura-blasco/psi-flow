@@ -51,8 +51,8 @@ export default async function PacotesPage() {
     <div className="space-y-8">
       <PageHeader title="Pacotes" eyebrow="Financeiro" back={{ href: "/financeiro", label: "Financeiro" }} />
       <p className="text-sm text-ink-muted">
-        Cada pacote entra no financeiro uma vez, na data da venda, com o valor fechado. As consultas do pacote só contam
-        encontros. Para marcar, escolha o serviço do pacote na agenda.
+        Cada pacote entra no financeiro uma vez, na data da venda, com o valor fechado. Os atendimentos do pacote só
+        contam encontros. Para marcar, escolha o serviço do pacote na agenda.
       </p>
 
       {(services ?? []).length === 0 ? (

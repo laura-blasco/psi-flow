@@ -21,7 +21,7 @@ export function CancelSeries({ id, total }: { id: string; total: number }) {
     <ActionForm action={cancelFollowing} className="space-y-3 rounded-card bg-danger-soft p-4">
       <input type="hidden" name="id" value={id} />
       <p className="text-sm font-medium text-danger">
-        Cancelar {total === 1 ? "1 consulta" : `${total} consultas`}? Realizadas e faltas ficam como estão.
+        Cancelar {total === 1 ? "1 atendimento" : `${total} atendimentos`}? Realizadas e faltas ficam como estão.
       </p>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="soft" onClick={() => setAsking(false)}>

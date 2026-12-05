@@ -47,7 +47,7 @@ export function SideNav() {
 const BOTTOM_ITEMS = NAV_ITEMS.filter((item) => item.href !== "/ajustes");
 
 /**
- * Navegação inferior: só no celular. O botão de marcar consulta fica no meio
+ * Navegação inferior: só no celular. O botão de marcar atendimento fica no meio
  * da própria barra, então nunca cobre botões do conteúdo (antes ele flutuava
  * sobre a lista da agenda). Um véu na cor do fundo some com o conteúdo que
  * passa por trás.
@@ -115,7 +115,7 @@ function NewAppointmentLink({ href, active }: { href: string; active: boolean })
   return (
     <Link
       href={href}
-      aria-label="Marcar consulta"
+      aria-label="Marcar atendimento"
       aria-current={active ? "page" : undefined}
       className="group flex min-h-16 flex-col items-center justify-end gap-1 pb-2 text-[11px] font-semibold text-brand active:scale-95"
     >

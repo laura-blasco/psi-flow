@@ -7,21 +7,21 @@ import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { cents, centsToInput, formatBRL } from "@/lib/format/money";
 import { deleteAppointment } from "@/modules/agenda/actions";
 import { AppointmentForm } from "@/modules/agenda/appointment-form";
-import { loadFormOptions } from "@/modules/agenda/queries";
+import { loadDayCounts, loadFormOptions } from "@/modules/agenda/queries";
 import { STATUS_LABEL } from "@/modules/agenda/status";
 import { CancelSeries } from "@/modules/agenda/cancel-series";
 import { INTERVAL_LABEL } from "@/modules/agenda/recorrencia";
 import { RepeatButton } from "@/modules/agenda/repeat-button";
 import { StatusButtons } from "@/modules/agenda/status-buttons";
-import { formatDayLabel, instantToZoned, isLocalDate, minutesBetween } from "@/modules/agenda/time";
+import { formatDayLabel, instantToZoned, isLocalDate, minutesBetween, todayIn } from "@/modules/agenda/time";
 import { Card } from "@/ui/card";
 import { ActionForm, SubmitButton } from "@/ui/form/action-form";
 import { PageHeader } from "@/ui/page-header";
 
 // O título da aba não leva o nome da paciente.
-export const metadata: Metadata = { title: "Consulta" };
+export const metadata: Metadata = { title: "Atendimento" };
 
-export default async function ConsultaPage({ params, searchParams }: PageProps<"/agenda/[id]">) {
+export default async function AtendimentoPage({ params, searchParams }: PageProps<"/agenda/[id]">) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!z.uuid().safeParse(id).success) notFound();
 
@@ -40,8 +40,9 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
     loadFormOptions(ctx),
   ]);
   if (!appt) notFound();
+  const dayCounts = await loadDayCounts(ctx, instantToZoned(appt.starts_at, tz).date);
 
-  // Quantas consultas agendadas da mesma série vêm depois desta.
+  // Quantos atendimentos agendados da mesma série vêm depois deste.
   const { count: followingCount } = appt.series_id
     ? await supabase
         .from("appointments")
@@ -58,7 +59,7 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
   const start = instantToZoned(appt.starts_at, tz);
   const back = typeof query.dia === "string" && isLocalDate(query.dia) ? query.dia : start.date;
 
-  // Cadastros arquivados continuam aparecendo na consulta que já os usa.
+  // Cadastros arquivados continuam aparecendo no atendimento que já os usa.
   const ensure = <T extends { id: string }>(list: T[], id: string | null, fallback: (id: string) => T) =>
     id && !list.some((x) => x.id === id) ? [...list, fallback(id)] : list;
   const formOptions = {
@@ -72,7 +73,7 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
   return (
     <div className="space-y-6">
       <PageHeader
-        title={appt.patient?.full_name ?? appt.title ?? "Consulta"}
+        title={appt.patient?.full_name ?? appt.title ?? "Atendimento"}
         eyebrow={`${formatDayLabel(start.date)} · ${start.time} · ${STATUS_LABEL[appt.status]}`}
         back={{ href: `/agenda?dia=${back}`, label: "Agenda" }}
       />
@@ -81,10 +82,10 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
         <StatusButtons id={appt.id} status={appt.status} paid={Boolean(appt.paid_at)} payable={!appt.package_id} />
         {series ? (
           <p className="text-sm text-ink-muted">
-            Consulta {INTERVAL_LABEL[series.intervalWeeks] ?? "recorrente"}
+            Atendimento {INTERVAL_LABEL[series.intervalWeeks] ?? "recorrente"}
             {series.followingCount > 0
-              ? ` · mais ${series.followingCount} ${series.followingCount === 1 ? "agendada" : "agendadas"} depois desta`
-              : " · esta é a última da série"}
+              ? ` · mais ${series.followingCount} ${series.followingCount === 1 ? "agendado" : "agendados"} depois deste`
+              : " · este é o último da série"}
             .
           </p>
         ) : (
@@ -130,6 +131,8 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
         <h2 className="mb-4 text-lg font-bold">Editar ou remarcar</h2>
         <AppointmentForm
           options={formOptions}
+          today={todayIn(tz)}
+          dayCounts={dayCounts}
           initial={{
             id: appt.id,
             patientId: appt.patient_id ?? "",
@@ -141,7 +144,8 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
             date: start.date,
             time: start.time,
             durationMinutes: String(minutesBetween(appt.starts_at, appt.ends_at)),
-            price: centsToInput(appt.price_cents),
+            // Com pacote, o campo de valor é o do pacote (vazio = não muda).
+            price: appt.package_id ? "" : centsToInput(appt.price_cents),
             notes: appt.notes ?? "",
             kind: appt.kind,
             packageId: appt.package_id ?? undefined,
@@ -159,7 +163,7 @@ export default async function ConsultaPage({ params, searchParams }: PageProps<"
           <input type="hidden" name="id" value={appt.id} />
           <input type="hidden" name="dia" value={back} />
           <SubmitButton variant="ghost" pendingText="Apagando…" className="text-danger">
-            Apagar consulta cancelada de vez
+            Apagar atendimento cancelado de vez
           </SubmitButton>
         </ActionForm>
       )}

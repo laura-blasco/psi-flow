@@ -120,8 +120,8 @@ export default async function CanaisPage() {
     <div className="space-y-8">
       <PageHeader title="Canais de atendimento" back={{ href: "/ajustes", label: "Ajustes" }} />
       <p className="text-sm text-ink-muted">
-        De onde vêm as consultas: particular, plataformas (intermediadores) e planos de saúde, com as taxas e o prazo de
-        cada um.
+        De onde vêm os atendimentos: particular, plataformas (intermediadores) e planos de saúde, com as taxas e o prazo
+        de cada um.
       </p>
 
       <section aria-label="Canais ativos" className="space-y-3">

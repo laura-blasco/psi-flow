@@ -44,6 +44,6 @@ export function dayLoad(count: number, busiest: number): 0 | 1 | 2 | 3 {
   return 1;
 }
 
-export function consultasLabel(count: number): string {
-  return `${count} ${count === 1 ? "consulta" : "consultas"}`;
+export function atendimentosLabel(count: number): string {
+  return `${count} ${count === 1 ? "atendimento" : "atendimentos"}`;
 }

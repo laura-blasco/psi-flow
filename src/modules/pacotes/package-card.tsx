@@ -151,7 +151,7 @@ export function PackageCard({ p, tz }: { p: PackageRow; tz: string }) {
               <ActionForm action={cancelPackage}>
                 <input type="hidden" name="id" value={p.id} />
                 <SubmitButton variant="ghost" pendingText="Cancelando…" className="text-danger">
-                  Cancelar pacote e as consultas agendadas dele
+                  Cancelar pacote e os atendimentos agendados dele
                 </SubmitButton>
               </ActionForm>
             )

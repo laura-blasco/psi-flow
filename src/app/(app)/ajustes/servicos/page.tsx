@@ -92,7 +92,7 @@ export default async function ServicosPage() {
     <div className="space-y-8">
       <PageHeader title="Serviços" back={{ href: "/ajustes", label: "Ajustes" }} />
       <p className="text-sm text-ink-muted">
-        Cadastre consultas por sessão ou por hora, pacotes com vários encontros e a sublocação da sua sala. Tudo vira
+        Cadastre atendimentos por sessão ou por hora, pacotes com vários encontros e a sublocação da sua sala. Tudo vira
         entrada no financeiro. Mudar um valor aqui não altera o que já foi marcado.
       </p>
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeCount, consultasLabel, dayLoad, groupByDay } from "./calendario";
+import { activeCount, atendimentosLabel, dayLoad, groupByDay } from "./calendario";
 import { addMonths, formatMonthLabel, monthGrid, monthGridRange, sameMonth, startOfMonth } from "./time";
 
 const SP = "America/Sao_Paulo";
@@ -91,7 +91,7 @@ describe("contagem por dia", () => {
   });
 
   it("singular e plural", () => {
-    expect(consultasLabel(1)).toBe("1 consulta");
-    expect(consultasLabel(0)).toBe("0 consultas");
+    expect(atendimentosLabel(1)).toBe("1 atendimento");
+    expect(atendimentosLabel(0)).toBe("0 atendimentos");
   });
 });

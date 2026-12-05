@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { centsToInput } from "@/lib/format/money";
 import { AppointmentForm, type FormInitial } from "@/modules/agenda/appointment-form";
-import { loadFormOptions } from "@/modules/agenda/queries";
+import { loadDayCounts, loadFormOptions } from "@/modules/agenda/queries";
 import { KeyboardShortcuts } from "@/modules/agenda/shortcuts";
 import {
   addDays,
@@ -19,9 +19,9 @@ import {
 import { Card } from "@/ui/card";
 import { PageHeader } from "@/ui/page-header";
 
-export const metadata: Metadata = { title: "Nova consulta" };
+export const metadata: Metadata = { title: "Novo atendimento" };
 
-export default async function NovaConsultaPage({ searchParams }: PageProps<"/agenda/nova">) {
+export default async function NovoAtendimentoPage({ searchParams }: PageProps<"/agenda/nova">) {
   const params = await searchParams;
   const ctx = await requireWorkspace();
   const { supabase, workspace } = ctx;
@@ -30,12 +30,13 @@ export default async function NovaConsultaPage({ searchParams }: PageProps<"/age
   const today = todayIn(tz);
   const day = typeof params.dia === "string" && isLocalDate(params.dia) ? params.dia : today;
   const patientParam = typeof params.paciente === "string" ? params.paciente : "";
-  // "Repetir" com horário ocupado chega aqui com a consulta de origem para copiar.
+  // "Repetir" com horário ocupado chega aqui com o atendimento de origem para copiar.
   const copyParam =
     typeof params.copiar === "string" && z.uuid().safeParse(params.copiar).success ? params.copiar : null;
 
-  const [options, { data: dayRows }, { data: source }] = await Promise.all([
+  const [options, dayCounts, { data: dayRows }, { data: source }] = await Promise.all([
     loadFormOptions(ctx),
+    loadDayCounts(ctx, day),
     supabase
       .from("appointments")
       .select("ends_at")
@@ -63,7 +64,7 @@ export default async function NovaConsultaPage({ searchParams }: PageProps<"/age
   const pick = <T extends { id: string }>(list: T[], id: string | null | undefined) =>
     id && list.some((x) => x.id === id) ? id : list.length === 1 ? list[0]!.id : "";
 
-  // Sem paciente escolhida, não chuta o serviço (consulta avulsa costuma ser outra coisa).
+  // Sem paciente escolhida, não chuta o serviço (atendimento avulso costuma ser outra coisa).
   const serviceId = patientId ? pick(options.services, last?.serviceId) : "";
   // Consultório: o último usado; senão a sala presencial de costume; senão o virtual.
   const officeId =
@@ -106,7 +107,7 @@ export default async function NovaConsultaPage({ searchParams }: PageProps<"/age
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Nova consulta" back={{ href: `/agenda?dia=${day}`, label: "Agenda" }} />
+      <PageHeader title="Novo atendimento" back={{ href: `/agenda?dia=${day}`, label: "Agenda" }} />
       <KeyboardShortcuts keys={{ Escape: `/agenda?dia=${day}` }} />
 
       {options.services.length === 0 && (
@@ -126,7 +127,7 @@ export default async function NovaConsultaPage({ searchParams }: PageProps<"/age
       )}
 
       <Card>
-        <AppointmentForm options={options} initial={initial} />
+        <AppointmentForm options={options} initial={initial} today={today} dayCounts={dayCounts} />
       </Card>
     </div>
   );

@@ -9,12 +9,14 @@ import { cn } from "@/ui/cn";
 import { Segmented } from "@/ui/segmented";
 
 import { saveAppointment } from "./actions";
+import { DatePickerCalendar } from "./date-picker";
 import { appointmentNet } from "./money";
 import { findSamePatient } from "./paciente-rapida";
+import { parseSessions, suggestedRepeatCount } from "./pacote-marcacao";
 import { INTERVAL_LABEL, MAX_OCCURRENCES, describeRecurrence, recurrenceDates, summarizeDates } from "./recorrencia";
 import { NEW_PATIENT } from "./schemas";
 import type { AppointmentModality } from "./status";
-import { isLocalDate, isLocalTime } from "./time";
+import { isLocalDate, isLocalTime, type LocalDate } from "./time";
 import {
   describeService,
   describeUsage,
@@ -33,6 +35,8 @@ export type PackageOption = {
   kind: ServiceKind;
   total: number;
   used: number;
+  /** Valor fechado do pacote (centavos). */
+  priceCents: number;
 };
 
 export type FormOptions = {
@@ -53,7 +57,7 @@ export type FormOptions = {
   channels: { id: string; name: string; feeBps: number; feeFixedCents: number; payoutDays: number }[];
   /** Consultório presencial sugerido ao trocar para "Presencial" (último usado ou a única sala). */
   defaultInPersonOfficeId: string | null;
-  /** Serviço/consultório/canal da última consulta de cada paciente: marcar de novo é um toque. */
+  /** Serviço/consultório/canal do último atendimento de cada paciente: marcar de novo é um toque. */
   lastByPatient: Record<string, { serviceId: string | null; officeId: string | null; channelId: string | null }>;
 };
 
@@ -70,29 +74,56 @@ export type FormInitial = {
   durationMinutes: string;
   price: string;
   notes: string;
-  /** Pacote que esta consulta usa (edição). */
+  /** Pacote que este atendimento usa (edição). */
   packageId?: string;
   /** Sublocação de sala (edição ou cópia). */
   kind?: ServiceKind;
-  /** Consulta de uma série: intervalo e quantas agendadas vêm depois desta. */
+  /** Atendimento de uma série: intervalo e quantos agendados vêm depois deste. */
   series?: { intervalWeeks: number; followingCount: number };
 };
 
 /**
  * Marcação rápida: escolher a paciente já preenche serviço, consultório e canal
- * da última consulta dela; o serviço preenche valor e duração; consultório
- * virtual vira "online". O caminho mais curto é: paciente → Marcar.
+ * do último atendimento dela; o serviço preenche valor e duração (e, se for
+ * pacote, encontros e repetição); consultório virtual vira "online". O
+ * cadastro só pré-preenche: valor, duração e encontros podem mudar aqui.
+ * O caminho mais curto é: paciente → Marcar.
  */
-export function AppointmentForm({ options, initial }: { options: FormOptions; initial: FormInitial }) {
+export function AppointmentForm({
+  options,
+  initial,
+  today,
+  dayCounts,
+}: {
+  options: FormOptions;
+  initial: FormInitial;
+  today: string;
+  /** Atendimentos por dia, para o calendário (só os meses próximos). */
+  dayCounts?: Record<string, number>;
+}) {
   return (
     <ActionForm action={saveAppointment} className="space-y-5">
-      <Fields options={options} initial={initial} />
+      <Fields options={options} initial={initial} today={today} dayCounts={dayCounts} />
     </ActionForm>
   );
 }
 
-function Fields({ options, initial }: { options: FormOptions; initial: FormInitial }) {
+type RepeatValue = "" | "1" | "2";
+
+function Fields({
+  options,
+  initial,
+  today,
+  dayCounts,
+}: {
+  options: FormOptions;
+  initial: FormInitial;
+  today: string;
+  dayCounts?: Record<string, number>;
+}) {
   const { state } = useFormCtx();
+  // Ao abrir já com um serviço de pacote (paciente de costume), pré-preenche igual à troca de serviço.
+  const start = startingPackage(options, initial);
   const [patientId, setPatientId] = useState(initial.patientId);
   const [serviceId, setServiceId] = useState(initial.serviceId);
   const [officeId, setOfficeId] = useState(initial.officeId);
@@ -101,15 +132,18 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
   const [price, setPrice] = useState(initial.price);
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
-  const [repeat, setRepeat] = useState<"" | "1" | "2">("");
+  const [repeat, setRepeat] = useState<RepeatValue>(start.repeatCount ? "1" : "");
   const [endKind, setEndKind] = useState<"count" | "until">("count");
-  const [count, setCount] = useState("10");
+  const [count, setCount] = useState(start.repeatCount ? String(start.repeatCount) : "10");
   const [until, setUntil] = useState("");
+  // A repetição veio do pacote (e acompanha os encontros) até a pessoa mexer nela.
+  const [repeatFromPackage, setRepeatFromPackage] = useState(Boolean(start.repeatCount));
   const [scope, setScope] = useState<"one" | "following">("one");
   const [kind, setKind] = useState<ServiceKind>(
     initial.kind ?? options.services.find((s) => s.id === initial.serviceId)?.kind ?? "session",
   );
-  const [packageId, setPackageId] = useState(initial.packageId ?? "");
+  const [packageId, setPackageId] = useState(start.packageId);
+  const [sessions, setSessions] = useState(start.sessions);
   const [duration, setDuration] = useState(initial.durationMinutes);
 
   const service = options.services.find((s) => s.id === serviceId);
@@ -117,7 +151,7 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
   const hasRentalServices = options.services.some((s) => s.kind === "room_rental");
   const visibleServices = options.services.filter((s) => s.kind === kind);
   const isPackageService = service?.pricing === "package";
-  // Pacotes que servem para esta consulta: mesmo serviço e mesma paciente (ou sem paciente).
+  // Pacotes que servem para este atendimento: mesmo serviço e mesma paciente (ou sem paciente).
   const packageChoices = isPackageService
     ? options.packages.filter(
         (p) =>
@@ -130,9 +164,34 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
   const suggested =
     service?.pricing === "per_hour" && Number.isInteger(minutes) && minutes > 0
       ? hourlyPrice(service.priceCents, minutes)
-      : (service?.priceCents ?? null);
+      : isPackageService
+        ? (chosenPackage?.priceCents ?? service.priceCents)
+        : (service?.priceCents ?? null);
   const channel = options.channels.find((c) => c.id === channelId);
   const isEditing = Boolean(initial.id);
+
+  // Encontros: o digitado; senão o do pacote escolhido; senão o do cadastro.
+  const defaultSessions = chosenPackage?.total ?? service?.packageSessions ?? null;
+  const sessionsValue = sessions ? parseSessions(sessions) : defaultSessions;
+  // Encontros já usados por outros atendimentos (este, ao editar, não conta).
+  const usedByOthers = chosenPackage
+    ? chosenPackage.used - (isEditing && chosenPackage.id === initial.packageId ? 1 : 0)
+    : 0;
+
+  /** Pacote define quantos atendimentos marcar: "Repetir" já vem com os que sobram. */
+  function syncRepeat(total: number | null, used: number, force = false) {
+    if (isEditing || (!force && !repeatFromPackage && repeat !== "")) return;
+    const suggestion = total === null ? null : suggestedRepeatCount(total - used);
+    if (suggestion) {
+      setRepeat((r) => (r === "" ? "1" : r));
+      setEndKind("count");
+      setCount(String(suggestion));
+      setRepeatFromPackage(true);
+    } else if (repeatFromPackage || force) {
+      setRepeat("");
+      setRepeatFromPackage(false);
+    }
+  }
 
   function choosePatient(id: string) {
     setPatientId(id);
@@ -157,25 +216,48 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
     }
   }
 
+  function choosePackage(id: string) {
+    setPackageId(id);
+    setPrice("");
+    const pkg = options.packages.find((p) => p.id === id);
+    const total = pkg?.total ?? service?.packageSessions ?? null;
+    setSessions(total ? String(total) : "");
+    syncRepeat(total, pkg ? pkg.used : 0);
+  }
+
   function chooseService(id: string, forPatient: string = patientId) {
     setServiceId(id);
     setPrice(""); // vazio = valor do serviço (mostrado como sugestão)
     const next = options.services.find((s) => s.id === id);
     if (next?.kind === "room_rental" && next.officeId) chooseOffice(next.officeId);
+    if (next?.pricing !== "package") {
+      setPackageId("");
+      setSessions("");
+      if (repeatFromPackage && !isEditing) {
+        setRepeat("");
+        setRepeatFromPackage(false);
+      }
+      return;
+    }
     // Pacote: usa o da paciente que ainda tem encontros; senão, cria um novo.
-    const usable =
-      next?.pricing === "package"
-        ? options.packages.find(
-            (p) =>
-              p.serviceId === id &&
-              p.used < p.total &&
-              (next.kind === "room_rental" || (forPatient && p.patientId === forPatient)),
-          )
-        : undefined;
+    const usable = options.packages.find(
+      (p) =>
+        p.serviceId === id &&
+        p.used < p.total &&
+        (next.kind === "room_rental" || (forPatient && p.patientId === forPatient)),
+    );
     setPackageId(usable?.id ?? "");
+    const total = usable?.total ?? next.packageSessions ?? null;
+    setSessions(total ? String(total) : "");
+    syncRepeat(total, usable?.used ?? 0);
   }
 
-  /** Consulta ou sublocação de sala: troca a lista de serviços e esconde a paciente. */
+  function changeSessions(value: string) {
+    setSessions(value);
+    syncRepeat(parseSessions(value), usedByOthers);
+  }
+
+  /** Atendimento ou sublocação de sala: troca a lista de serviços e esconde a paciente. */
   function chooseKind(value: ServiceKind) {
     setKind(value);
     if (value === "room_rental") {
@@ -193,8 +275,25 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
     if (office) setModality(office.virtual ? "online" : "in_person");
   }
 
-  const coveredByPackage = isPackageService && Boolean(chosenPackage);
-  const effectivePrice = coveredByPackage ? null : price ? parseBRL(price) : suggested;
+  // Datas que esta marcação cria (o calendário mostra todas).
+  const n = Number(count);
+  const plannedDates =
+    !isEditing && repeat && isLocalDate(date)
+      ? endKind === "until"
+        ? isLocalDate(until) && until >= date
+          ? recurrenceDates(date, { intervalWeeks: Number(repeat) as 1 | 2, end: { kind: "until", until } })
+          : null
+        : Number.isInteger(n) && n >= 2 && n <= MAX_OCCURRENCES
+          ? recurrenceDates(date, { intervalWeeks: Number(repeat) as 1 | 2, end: { kind: "count", count: n } })
+          : null
+      : null;
+  const asked = plannedDates?.length ?? 1;
+  const overPackage =
+    isPackageService && sessionsValue !== null && !isEditing && asked > sessionsValue - usedByOthers
+      ? sessionsValue - usedByOthers
+      : null;
+
+  const effectivePrice = price ? parseBRL(price) : suggested;
   const net =
     effectivePrice !== null && channel && (channel.feeBps || channel.feeFixedCents)
       ? appointmentNet(effectivePrice, channel.feeBps, channel.feeFixedCents)
@@ -212,7 +311,7 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
           value={kind}
           onChange={chooseKind}
           options={[
-            { value: "session", label: "Consulta" },
+            { value: "session", label: "Atendimento" },
             { value: "room_rental", label: "Sublocação de sala" },
           ]}
         />
@@ -236,7 +335,7 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
             value={patientId}
             onChange={(e) => choosePatient(e.target.value)}
             options={[
-              { value: "", label: "Consulta avulsa (sem paciente)" },
+              { value: "", label: "Atendimento avulso (sem paciente)" },
               { value: NEW_PATIENT, label: "+ Cadastrar nova paciente" },
               ...options.patients.map((p) => ({ value: p.id, label: p.name })),
             ]}
@@ -252,7 +351,7 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
 
           {!patientId && (
             <FormField
-              label="Nome da consulta avulsa"
+              label="Nome do atendimento avulso"
               name="title"
               required
               autoComplete="off"
@@ -264,104 +363,158 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
         </>
       )}
 
-      <div className="grid grid-cols-2 gap-4">
-        <FormField
-          label="Dia"
-          name="date"
-          type="date"
-          required
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-        />
-        <FormField
-          label="Horário"
-          name="time"
-          type="time"
-          required
-          step={300}
-          value={time}
-          onChange={(e) => setTime(e.target.value)}
-        />
-      </div>
-
-      {!isEditing && (
-        <RepeatFields
-          date={date}
-          time={time}
-          repeat={repeat}
-          setRepeat={setRepeat}
-          endKind={endKind}
-          setEndKind={setEndKind}
-          count={count}
-          setCount={setCount}
-          until={until}
-          setUntil={setUntil}
-        />
-      )}
-
-      {initial.series && initial.series.followingCount > 0 && (
-        <Segmented
-          legend={`Consulta ${INTERVAL_LABEL[initial.series.intervalWeeks] ?? "recorrente"}: aplicar a`}
-          name="scope"
-          value={scope}
-          onChange={setScope}
-          options={[
-            { value: "one", label: "Só esta" },
-            {
-              value: "following",
-              label: `Esta e ${initial.series.followingCount === 1 ? "a próxima" : `as ${initial.series.followingCount} próximas`}`,
-            },
-          ]}
-        />
-      )}
-
+      {/* Primeiro o serviço: ele decide valor, duração e, no pacote, quantos encontros. */}
       <FormSelect
-        label="Serviço"
+        label={isRental ? "Sublocação" : "Tipo de atendimento (serviço)"}
         name="serviceId"
         value={serviceId}
         onChange={(e) => chooseService(e.target.value)}
         options={[
           { value: "", label: isRental ? "Escolha a sublocação" : "Sem serviço" },
           ...visibleServices.map((s) => ({ value: s.id, label: `${s.name} · ${describeService(s)}` })),
-          // Serviço arquivado ou de outro tipo que a consulta já usa continua na lista.
+          // Serviço arquivado ou de outro tipo que o atendimento já usa continua na lista.
           ...(service && service.kind !== kind ? [{ value: service.id, label: service.name }] : []),
         ]}
       />
 
       {isPackageService && (
-        <div className="space-y-3 rounded-2xl bg-brand-soft/60 p-4">
+        <div className="space-y-4 rounded-2xl bg-brand-soft/60 p-4">
           <FormSelect
             label="Pacote"
             name="packageId"
             value={packageId}
-            onChange={(e) => setPackageId(e.target.value)}
+            onChange={(e) => choosePackage(e.target.value)}
             options={[
               ...(isEditing && !initial.packageId
                 ? [{ value: "", label: "Escolha o pacote" }]
                 : isEditing
                   ? []
-                  : [
-                      {
-                        value: "",
-                        label: `Novo pacote · ${service.packageSessions ?? 0} encontros`,
-                      },
-                    ]),
+                  : [{ value: "", label: "Novo pacote" }]),
               ...packageChoices.map((p) => ({
                 value: p.id,
                 label: `${p.title ?? options.patients.find((x) => x.id === p.patientId)?.name ?? p.name} · ${describeUsage(p)}`,
               })),
             ]}
           />
+          <div className="grid grid-cols-2 gap-4">
+            <FormField
+              label="Encontros"
+              name="packageSessions"
+              inputMode="numeric"
+              autoComplete="off"
+              value={sessions}
+              onChange={(e) => changeSessions(e.target.value)}
+              placeholder={defaultSessions ? String(defaultSessions) : "4"}
+              hint={
+                chosenPackage
+                  ? `${chosenPackage.used} já ${chosenPackage.used === 1 ? "marcado" : "marcados"}`
+                  : sessionsValue === service.packageSessions
+                    ? "Do serviço"
+                    : `Serviço: ${service.packageSessions ?? "—"}`
+              }
+            />
+            <FormField
+              label="Valor total (R$)"
+              name="price"
+              inputMode="decimal"
+              autoComplete="off"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              placeholder={suggested !== null ? centsToInput(suggested) : "0,00"}
+              hint={price ? undefined : chosenPackage ? "Do pacote" : "Do serviço"}
+            />
+          </div>
           <p className="text-sm text-brand-strong" aria-live="polite">
             {chosenPackage
-              ? `Esta consulta usa um encontro do pacote (${describeUsage(chosenPackage)}${
+              ? `Este atendimento usa um encontro do pacote (${describeUsage(chosenPackage)}${
                   chosenPackage.id === initial.packageId ? "" : " até agora"
-                }). O valor já está no pacote.`
-              : `Cria o pacote agora: ${service.packageSessions ?? 0} encontros por ${formatBRL(
-                  cents(price ? (parseBRL(price) ?? service.priceCents) : service.priceCents),
-                )}, uma entrada só no financeiro. Esta consulta (e as repetições) usam os encontros.`}
+                }). Mudar encontros ou valor aqui muda o pacote inteiro.`
+              : `Cria o pacote agora: ${sessionsValue ?? "?"} encontros por ${formatBRL(
+                  cents(effectivePrice ?? service.priceCents),
+                )}, uma entrada só no financeiro. Este atendimento (e as repetições) usam os encontros.`}
           </p>
         </div>
+      )}
+
+      <fieldset className="space-y-4">
+        <legend className="mb-1.5 block text-sm font-semibold text-ink">Quando</legend>
+        <div className="grid grid-cols-2 gap-4">
+          <FormField
+            label="Dia"
+            name="date"
+            type="date"
+            required
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+          <FormField
+            label="Horário"
+            name="time"
+            type="time"
+            required
+            step={300}
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+          />
+        </div>
+        <DatePickerCalendar
+          value={date}
+          onChange={setDate}
+          today={today}
+          dayCounts={dayCounts}
+          planned={plannedDates?.slice(1) ?? []}
+        />
+      </fieldset>
+
+      {!isEditing && (
+        <RepeatFields
+          date={date}
+          time={time}
+          dates={plannedDates}
+          repeat={repeat}
+          setRepeat={(v) => {
+            setRepeat(v);
+            setRepeatFromPackage(false);
+          }}
+          endKind={endKind}
+          setEndKind={(v) => {
+            setEndKind(v);
+            setRepeatFromPackage(false);
+          }}
+          count={count}
+          setCount={(v) => {
+            setCount(v);
+            setRepeatFromPackage(false);
+          }}
+          until={until}
+          setUntil={setUntil}
+          packageHint={
+            isPackageService && sessionsValue !== null
+              ? overPackage !== null
+                ? `O pacote tem ${overPackage <= 0 ? "nenhum encontro" : overPackage === 1 ? "1 encontro" : `${overPackage} encontros`} para marcar e aqui são ${asked}. Aumente os encontros ou diminua as repetições.`
+                : repeatFromPackage
+                  ? "Preenchido pelos encontros do pacote. Pode mudar."
+                  : null
+              : null
+          }
+          packageHintIsWarning={overPackage !== null}
+        />
+      )}
+
+      {initial.series && initial.series.followingCount > 0 && (
+        <Segmented
+          legend={`Atendimento ${INTERVAL_LABEL[initial.series.intervalWeeks] ?? "recorrente"}: aplicar a`}
+          name="scope"
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: "one", label: "Só este" },
+            {
+              value: "following",
+              label: `Este e ${initial.series.followingCount === 1 ? "o próximo" : `os ${initial.series.followingCount} próximos`}`,
+            },
+          ]}
+        />
       )}
 
       <fieldset>
@@ -416,14 +569,9 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        {coveredByPackage ? (
-          <div className="space-y-1.5">
-            <p className="text-sm font-semibold text-ink">Valor</p>
-            <p className="flex min-h-11 items-center text-sm text-ink-muted">No pacote</p>
-          </div>
-        ) : (
+        {!isPackageService && (
           <FormField
-            label={isPackageService ? "Valor do pacote (R$)" : "Valor (R$)"}
+            label="Valor (R$)"
             name="price"
             inputMode="decimal"
             autoComplete="off"
@@ -452,8 +600,11 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
 
       {net !== null && (
         <p className="rounded-xl bg-brand-soft px-4 py-3 text-sm text-brand-strong">
-          Você recebe {formatBRL(net)} líquido
-          {channel?.payoutDays ? `, cerca de ${channel.payoutDays} dias depois da consulta` : ""}.
+          Você recebe {formatBRL(net)} líquido{isPackageService ? " pelo pacote" : ""}
+          {channel?.payoutDays
+            ? `, cerca de ${channel.payoutDays} dias depois ${isPackageService ? "da venda" : "do atendimento"}`
+            : ""}
+          .
         </p>
       )}
 
@@ -480,12 +631,35 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
             : "Marcar mesmo assim"
           : isEditing
             ? "Salvar alterações"
-            : repeat
-              ? "Marcar consultas"
-              : "Marcar consulta"}
+            : plannedDates && plannedDates.length > 1
+              ? `Marcar ${plannedDates.length} atendimentos`
+              : "Marcar atendimento"}
       </SubmitButton>
     </>
   );
+}
+
+/** Pacote, encontros e repetição iniciais (edição, cópia ou serviço já escolhido). */
+function startingPackage(options: FormOptions, initial: FormInitial) {
+  const editing = Boolean(initial.id);
+  const own = options.packages.find((p) => p.id === initial.packageId);
+  if (own || initial.packageId) {
+    return { packageId: initial.packageId ?? "", sessions: own ? String(own.total) : "", repeatCount: null };
+  }
+  const service = options.services.find((s) => s.id === initial.serviceId);
+  if (editing || service?.pricing !== "package") return { packageId: "", sessions: "", repeatCount: null };
+  const usable = options.packages.find(
+    (p) =>
+      p.serviceId === service.id &&
+      p.used < p.total &&
+      (service.kind === "room_rental" || (initial.patientId && p.patientId === initial.patientId)),
+  );
+  const total = usable?.total ?? service.packageSessions ?? null;
+  return {
+    packageId: usable?.id ?? "",
+    sessions: total ? String(total) : "",
+    repeatCount: total === null ? null : suggestedRepeatCount(total - (usable?.used ?? 0)),
+  };
 }
 
 /**
@@ -537,32 +711,25 @@ function NewPatientField({
   );
 }
 
-/** "Repetir": semanal ou quinzenal, terminando após N consultas ou numa data. */
+/** "Repetir": semanal ou quinzenal, terminando após N atendimentos ou numa data. */
 function RepeatFields(props: {
   date: string;
   time: string;
-  repeat: "" | "1" | "2";
-  setRepeat: (v: "" | "1" | "2") => void;
+  /** Datas calculadas (null = ainda incompleto). */
+  dates: LocalDate[] | null;
+  repeat: RepeatValue;
+  setRepeat: (v: RepeatValue) => void;
   endKind: "count" | "until";
   setEndKind: (v: "count" | "until") => void;
   count: string;
   setCount: (v: string) => void;
   until: string;
   setUntil: (v: string) => void;
+  /** Aviso ou dica quando a quantidade vem de um pacote. */
+  packageHint: string | null;
+  packageHintIsWarning: boolean;
 }) {
-  const { date, time, repeat, endKind, count, until } = props;
-  const n = Number(count);
-  const validCount = Number.isInteger(n) && n >= 2 && n <= MAX_OCCURRENCES;
-  const dates =
-    repeat && isLocalDate(date)
-      ? endKind === "until"
-        ? isLocalDate(until) && until >= date
-          ? recurrenceDates(date, { intervalWeeks: Number(repeat) as 1 | 2, end: { kind: "until", until } })
-          : null
-        : validCount
-          ? recurrenceDates(date, { intervalWeeks: Number(repeat) as 1 | 2, end: { kind: "count", count: n } })
-          : null
-      : null;
+  const { date, time, dates, repeat, endKind, count, until } = props;
 
   return (
     <div className="space-y-4">
@@ -585,13 +752,13 @@ function RepeatFields(props: {
             value={endKind}
             onChange={props.setEndKind}
             options={[
-              { value: "count", label: "Nº de consultas" },
+              { value: "count", label: "Nº de atendimentos" },
               { value: "until", label: "Numa data" },
             ]}
           />
           {endKind === "count" ? (
             <FormField
-              label="Quantas consultas"
+              label="Quantos atendimentos"
               name="count"
               inputMode="numeric"
               autoComplete="off"
@@ -616,6 +783,17 @@ function RepeatFields(props: {
             </p>
           )}
         </div>
+      )}
+      {props.packageHint && (
+        <p
+          role={props.packageHintIsWarning ? "alert" : undefined}
+          className={cn(
+            "rounded-xl px-4 py-3 text-sm font-medium",
+            props.packageHintIsWarning ? "bg-danger-soft text-danger" : "bg-brand-soft text-brand-strong",
+          )}
+        >
+          {props.packageHint}
+        </p>
       )}
     </div>
   );
