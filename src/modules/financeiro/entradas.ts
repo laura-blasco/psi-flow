@@ -1,6 +1,7 @@
 import { cents, type Cents } from "@/lib/format/money";
 
-import { noMes, type LimitesDoMes } from "./mes";
+import type { LancamentoAvulso } from "./lancamentos";
+import { dataNoMes, noMes, type LimitesDoMes } from "./mes";
 
 /**
  * Entradas do mês, calculadas a partir dos atendimentos (tabela `appointments`, etapa 2).
@@ -22,6 +23,11 @@ import { noMes, type LimitesDoMes } from "./mes";
  *   (só em `sessoesDePacote`), para o dinheiro não ser contado duas vezes.
  * - SUBLOCAÇÃO de sala é um atendimento sem paciente (kind = room_rental): segue as
  *   mesmas regras de status e entra no consultório sublocado, ajudando a pagá-lo.
+ *
+ * Lançamentos avulsos (entradas sem paciente, serviço ou atendimento; ver lancamentos.ts):
+ * - ENTRADA avulsa entra no previsto do mês da data, sem taxa. Com a data já chegada,
+ *   conta como realizada e recebida. Nunca fica "a receber". Saídas não entram aqui:
+ *   somam nos custos (custosComSaidas).
  */
 
 export type StatusAtendimento = "scheduled" | "done" | "no_show" | "cancelled";
@@ -55,7 +61,7 @@ export type PacoteDoResumo = {
 };
 
 /** De onde vem o dinheiro previsto no mês (líquido). */
-export type OrigemDaEntrada = "atendimentos" | "pacotes" | "sublocacao";
+export type OrigemDaEntrada = "atendimentos" | "pacotes" | "sublocacao" | "avulsos";
 
 export type Totais = {
   quantidade: number;
@@ -73,7 +79,7 @@ export type EntradasDoMes = {
   cancelados: number;
   /** Líquido previsto por consultório (chave null = sem consultório). */
   previstoPorConsultorio: Map<string | null, Cents>;
-  /** Líquido previsto por origem: atendimentos avulsos, pacotes e sublocação. */
+  /** Líquido previsto por origem: atendimentos, pacotes, sublocação e lançamentos avulsos. */
   previstoPorOrigem: Record<OrigemDaEntrada, Cents>;
   /** Consultas do mês cobertas por pacote (não canceladas). Não somam dinheiro. */
   sessoesDePacote: number;
@@ -141,6 +147,7 @@ export function entradasDoMes(
   atendimentos: readonly AtendimentoDoResumo[],
   limites: LimitesDoMes,
   pacotes: readonly PacoteDoResumo[] = [],
+  avulsos: { lancamentos: readonly LancamentoAvulso[]; hoje: string } = { lancamentos: [], hoje: "" },
 ): EntradasDoMes {
   let previsto = ZERO;
   let realizado = ZERO;
@@ -154,6 +161,7 @@ export function entradasDoMes(
     atendimentos: cents(0),
     pacotes: cents(0),
     sublocacao: cents(0),
+    avulsos: cents(0),
   };
 
   const lancamentos: Lancamento[] = [];
@@ -188,6 +196,29 @@ export function entradasDoMes(
     if (a.status === "done") {
       realizado = somar(realizado, a);
       if (!pago) aReceber = somar(aReceber, a);
+    }
+  }
+
+  for (const l of avulsos.lancamentos) {
+    if (l.direction !== "in" || !dataNoMes(l.occurred_on, limites)) continue;
+    const a: Lancamento = {
+      status: "done",
+      data: l.occurred_on,
+      office_id: l.office_id,
+      price_cents: l.amount_cents,
+      fee_cents: 0,
+      net_cents: l.amount_cents,
+      paid_at: l.occurred_on,
+      origem: "avulsos",
+      pacote: false,
+    };
+    previsto = somar(previsto, a);
+    previstoPorConsultorio.set(a.office_id, cents((previstoPorConsultorio.get(a.office_id) ?? 0) + a.net_cents));
+    previstoPorOrigem.avulsos = cents(previstoPorOrigem.avulsos + a.net_cents);
+    // Data já chegou: o dinheiro entrou.
+    if (l.occurred_on <= avulsos.hoje) {
+      realizado = somar(realizado, a);
+      recebido = somar(recebido, a);
     }
   }
 

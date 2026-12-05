@@ -348,6 +348,61 @@ export type Database = {
           },
         ];
       };
+      cash_entries: {
+        Row: {
+          amount_cents: number;
+          category: string | null;
+          created_at: string;
+          description: string | null;
+          direction: string;
+          id: string;
+          occurred_on: string;
+          office_id: string | null;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_cents: number;
+          category?: string | null;
+          created_at?: string;
+          description?: string | null;
+          direction: string;
+          id?: string;
+          occurred_on?: string;
+          office_id?: string | null;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          amount_cents?: number;
+          category?: string | null;
+          created_at?: string;
+          description?: string | null;
+          direction?: string;
+          id?: string;
+          occurred_on?: string;
+          office_id?: string | null;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "cash_entries_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "cash_entries_workspace_id_office_id_fkey";
+            columns: ["workspace_id", "office_id"];
+            isOneToOne: false;
+            referencedRelation: "offices";
+            referencedColumns: ["workspace_id", "id"];
+          },
+        ];
+      };
       channels: {
         Row: {
           archived_at: string | null;

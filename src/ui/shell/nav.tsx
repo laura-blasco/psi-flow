@@ -103,26 +103,53 @@ function BottomLink({ item: { href, label, icon: Icon }, active }: { item: NavIt
   );
 }
 
-/** Na agenda, marca no dia que está aberto; fora dela, hoje. */
+/**
+ * Botão do meio: na agenda, marca no dia que está aberto; no Financeiro vira
+ * "Lançar" (entrada ou saída avulsa); no resto, marca atendimento para hoje.
+ */
 function NewAppointmentButton({ pathname }: { pathname: string }) {
   const params = useSearchParams();
+  if (pathname === "/financeiro" || pathname.startsWith("/financeiro/")) {
+    return (
+      <CenterLink
+        href="/financeiro/lancamentos?novo=1#novo"
+        label="Lançar"
+        ariaLabel="Lançar entrada ou saída"
+        active={pathname === "/financeiro/lancamentos"}
+      />
+    );
+  }
   const dia = pathname === "/agenda" ? params.get("dia") : null;
   const href = dia ? `/agenda/nova?dia=${encodeURIComponent(dia)}` : "/agenda/nova";
   return <NewAppointmentLink href={href} active={pathname === "/agenda/nova"} />;
 }
 
 function NewAppointmentLink({ href, active }: { href: string; active: boolean }) {
+  return <CenterLink href={href} label="Marcar" ariaLabel="Marcar atendimento" active={active} />;
+}
+
+function CenterLink({
+  href,
+  label,
+  ariaLabel,
+  active,
+}: {
+  href: string;
+  label: string;
+  ariaLabel: string;
+  active: boolean;
+}) {
   return (
     <Link
       href={href}
-      aria-label="Marcar atendimento"
+      aria-label={ariaLabel}
       aria-current={active ? "page" : undefined}
       className="group flex min-h-16 flex-col items-center justify-end gap-1 pb-2 text-[11px] font-semibold text-brand active:scale-95"
     >
       <span className="-mt-5 flex size-12 items-center justify-center rounded-full bg-brand text-on-brand shadow-brand ring-4 ring-surface transition-colors group-hover:bg-brand-strong">
         <Plus aria-hidden className="size-6" />
       </span>
-      Marcar
+      {label}
     </Link>
   );
 }
