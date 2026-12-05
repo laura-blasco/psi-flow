@@ -73,7 +73,7 @@ export function CartaoResumo({ resumo, temEntradas }: { resumo: ResumoDoMes; tem
         </p>
         <p className="text-xs text-ink-muted">Entradas previstas menos custos, antes de impostos.</p>
       </div>
-      <dl className="grid grid-cols-1 gap-2 text-sm min-[390px]:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
         <Linha rotulo="Entradas previstas" valor={temEntradas ? formatBRL(resumo.entradasPrevistas) : "—"} />
         <Linha rotulo="Custos do mês" valor={formatBRL(resumo.custos)} />
         <Linha rotulo="Já recebido" valor={temEntradas ? formatBRL(resumo.recebido) : "—"} />
@@ -84,7 +84,7 @@ export function CartaoResumo({ resumo, temEntradas }: { resumo: ResumoDoMes; tem
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-sunken px-3 py-2 min-[390px]:block">
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-sunken px-3 py-2 sm:block">
       <dt className="text-xs text-ink-muted">{rotulo}</dt>
       <dd className="font-semibold whitespace-nowrap tabular-nums">{valor}</dd>
     </div>

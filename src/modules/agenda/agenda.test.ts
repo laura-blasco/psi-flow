@@ -171,6 +171,18 @@ describe("painel", () => {
     );
     expect(r).toEqual({ overdue: 100, overdueCount: 1, upcoming: 100 });
   });
+  it("não conta encontros de pacote (valor zero) como atrasados", () => {
+    const r = toReceive(
+      [
+        { status: "done", net_cents: 100, paid_at: null, expected_payment_on: "2026-12-01" },
+        { status: "done", net_cents: 0, paid_at: null, expected_payment_on: "2026-12-01", package_id: "p1" },
+        { status: "scheduled", net_cents: 0, paid_at: null, expected_payment_on: "2026-12-20", package_id: "p1" },
+      ],
+      "2026-12-04",
+      "2027-01-03",
+    );
+    expect(r).toEqual({ overdue: 100, overdueCount: 1, upcoming: 0 });
+  });
   it("primeiros passos", () => {
     expect(firstStepsDone({ offices: 1, patients: 2, appointments: 0 })).toEqual({
       offices: false,
