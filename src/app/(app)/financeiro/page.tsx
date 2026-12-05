@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   Calculator,
   ChevronRight,
+  Compass,
   Landmark,
   ListOrdered,
   Package,
@@ -122,9 +123,23 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
               <ChevronRight aria-hidden className="size-5 text-ink-muted" />
             </Card>
           </Link>
-          <Link href="/financeiro/simulador" className="block rounded-card">
+          <Link href="/negocio" className="block rounded-card">
             <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
               <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand text-on-brand">
+                <Compass aria-hidden className="size-5" />
+              </span>
+              <span className="flex-1 space-y-1">
+                <span className="block font-semibold">Estrutura do negócio</span>
+                <span className="block text-sm text-ink-muted">
+                  Sua meta, seus serviços e suas horas: o plano do mês fecha ou não?
+                </span>
+              </span>
+              <ChevronRight aria-hidden className="size-5 text-ink-muted" />
+            </Card>
+          </Link>
+          <Link href="/financeiro/simulador" className="block rounded-card">
+            <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
                 <Calculator aria-hidden className="size-5" />
               </span>
               <span className="flex-1 space-y-1">

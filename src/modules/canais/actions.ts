@@ -13,6 +13,8 @@ function revalidate() {
   revalidatePath("/ajustes/canais");
   revalidatePath("/ajustes/contas");
   revalidatePath("/ajustes");
+  // A Estrutura do negócio usa serviços, custos e taxas.
+  revalidatePath("/negocio");
 }
 
 export async function saveChannel(_prev: FormState, formData: FormData): Promise<FormState> {

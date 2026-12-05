@@ -1,4 +1,4 @@
-import { Building2, CalendarPlus, Check, ChevronRight, UserPlus } from "lucide-react";
+import { Building2, CalendarPlus, Check, ChevronRight, Compass, UserPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -159,6 +159,21 @@ export default async function PainelPage() {
               Resumo do mês <ChevronRight aria-hidden className="size-4" />
             </Link>
           </Card>
+
+          <Link href="/negocio" className="block rounded-card">
+            <Card className="flex items-center gap-4">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                <Compass aria-hidden className="size-5" />
+              </span>
+              <span className="flex-1 space-y-1">
+                <span className="block font-semibold">Estrutura do negócio</span>
+                <span className="block text-sm text-ink-muted">
+                  Quanto quer receber e quanto quer trabalhar: monte o plano do mês.
+                </span>
+              </span>
+              <ChevronRight aria-hidden className="size-5 text-ink-muted" />
+            </Card>
+          </Link>
 
           {!allDone && (
             <section aria-labelledby="primeiros-passos" className="space-y-3">

@@ -14,6 +14,8 @@ const PATH = "/ajustes/consultorios";
 function revalidate(officeId?: string | null) {
   revalidatePath(PATH);
   revalidatePath("/ajustes");
+  // A Estrutura do negócio usa serviços, custos e taxas.
+  revalidatePath("/negocio");
   if (officeId) revalidatePath(`${PATH}/${officeId}`);
 }
 
