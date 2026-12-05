@@ -143,10 +143,10 @@ create policy "membros criam" on public.packages for insert to authenticated
 create policy "membros alteram" on public.packages for update to authenticated
   using ((select private.is_workspace_member(workspace_id)))
   with check ((select private.is_workspace_member(workspace_id)));
--- Sem exclusão: o pacote é histórico financeiro. Cancela-se (cancelled_at).
+-- Exclusão: ver o fim do arquivo (depende de appointments.package_id).
 
 revoke all on public.packages from anon, authenticated;
-grant select on public.packages to authenticated;
+grant select, delete on public.packages to authenticated;
 grant insert (workspace_id, patient_id, title, service_id, office_id, channel_id, kind, name, sessions_total,
               sold_at, price_cents, fee_bps, fee_fixed_cents, payout_days, paid_at, notes)
   on public.packages to authenticated;
@@ -218,3 +218,14 @@ $$;
 
 create trigger appointments_package_guard before insert or update of package_id, status on public.appointments
   for each row execute function private.appointment_package_guard();
+
+-- -----------------------------------------------------------------------------
+-- Pacote com encontros é histórico financeiro: cancela-se (cancelled_at).
+-- Só dá para apagar pacote sem nenhum encontro (criado por engano, ou desfeito
+-- quando a marcação que o criou falha).
+create policy "membros apagam sem encontros" on public.packages for delete to authenticated
+  using (
+    (select private.is_workspace_member(workspace_id))
+    and not exists (select 1 from public.appointments a
+                     where a.workspace_id = packages.workspace_id and a.package_id = packages.id)
+  );

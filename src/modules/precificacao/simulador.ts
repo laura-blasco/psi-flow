@@ -44,6 +44,11 @@ export type EntradaSimulador = {
   ocupacaoBp: number;
   /** Preço que já cobra hoje, para comparar. Opcional. */
   precoAtual?: Cents;
+  /**
+   * Entradas do mês que não vêm das suas sessões (ex.: sublocação da sala), já
+   * líquidas. Abatem os custos fixos antes de calcular o preço. Opcional.
+   */
+  outrasEntradasMensais?: Cents;
 };
 
 const centavos = z
@@ -86,6 +91,7 @@ export const entradaSimuladorSchema = z
     semanasPorAno: z.number().int().min(1, "Informe ao menos 1 semana.").max(52, "O ano tem 52 semanas."),
     ocupacaoBp: z.number().int().min(1, "A ocupação precisa ser maior que zero.").max(BPS_100, "No máximo 100%."),
     precoAtual: centavos.optional(),
+    outrasEntradasMensais: centavos.optional(),
   })
   .refine((e) => e.impostoBp + e.taxasBp < BPS_100, {
     message: "Impostos e taxas somados precisam ficar abaixo de 100%.",
@@ -127,6 +133,10 @@ export type ComparacaoPrecoAtual = {
 
 export type ResultadoSimulador = {
   custosFixosMes: Cents;
+  /** Sublocação e outras entradas que abatem os custos. */
+  outrasEntradasMes: Cents;
+  /** Custos fixos que as sessões precisam pagar (nunca negativo). */
+  custosACobrir: Cents;
   deducoesBp: number;
   capacidade: Capacidade;
   /** Preço que só paga as contas (renda zero). */
@@ -207,36 +217,37 @@ export function simular(
   e: EntradaSimulador,
 ): { ok: true; resultado: ResultadoSimulador } | { ok: false; erro: ErroSimulador } {
   const custosFixosMes = somarCustos(e.custosFixos);
+  const outrasEntradasMes = cents(e.outrasEntradasMensais ?? 0);
+  // A sublocação paga parte das contas (e, se sobrar, parte da meta).
+  const custosACobrir = cents(Math.max(0, custosFixosMes - outrasEntradasMes));
+  const alvoMeta = cents(Math.max(0, custosFixosMes + e.metaRendaMensal - outrasEntradasMes));
   const deducoesBp = e.impostoBp + e.taxasBp;
   const capacidade = calcularCapacidade(e);
   const n = capacidade.sessoesRealizadasMes;
   if (n <= 0) return { ok: false, erro: { tipo: "agenda-vazia" } };
 
-  const precoEquilibrio = precoParaAlvo(custosFixosMes, n, e.custoPorSessao, deducoesBp);
-  const precoMinimo = precoParaAlvo(cents(custosFixosMes + e.metaRendaMensal), n, e.custoPorSessao, deducoesBp);
+  const precoEquilibrio = precoParaAlvo(custosACobrir, n, e.custoPorSessao, deducoesBp);
+  const precoMinimo = precoParaAlvo(alvoMeta, n, e.custoPorSessao, deducoesBp);
 
   const resultado: ResultadoSimulador = {
     custosFixosMes,
+    outrasEntradasMes,
+    custosACobrir,
     deducoesBp,
     capacidade,
     precoEquilibrio,
     precoMinimo,
-    composicao: composicao(precoMinimo, n, e, custosFixosMes),
+    composicao: composicao(precoMinimo, n, e, custosACobrir),
   };
 
   if (e.precoAtual !== undefined && e.precoAtual > 0) {
-    const sessoesParaMeta = sessoesParaAlvo(
-      cents(custosFixosMes + e.metaRendaMensal),
-      e.precoAtual,
-      e.custoPorSessao,
-      deducoesBp,
-    );
+    const sessoesParaMeta = sessoesParaAlvo(alvoMeta, e.precoAtual, e.custoPorSessao, deducoesBp);
     resultado.precoAtual = {
       preco: e.precoAtual,
-      sessoesEquilibrio: sessoesParaAlvo(custosFixosMes, e.precoAtual, e.custoPorSessao, deducoesBp),
+      sessoesEquilibrio: sessoesParaAlvo(custosACobrir, e.precoAtual, e.custoPorSessao, deducoesBp),
       sessoesParaMeta,
       cabeNaAgenda: sessoesParaMeta !== null && sessoesParaMeta <= n,
-      rendaNaOcupacao: rendaMensal(e.precoAtual, n, e, custosFixosMes),
+      rendaNaOcupacao: rendaMensal(e.precoAtual, n, e, cents(custosFixosMes - outrasEntradasMes)),
     };
   }
 

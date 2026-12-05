@@ -29,6 +29,10 @@ export const appointmentSchema = z
     newPatientName: optionalText(160),
     title: optionalText(120),
     serviceId: optionalId,
+    /** Consulta ou sublocação de sala (o serviço escolhido tem a palavra final). */
+    kind: z.enum(["session", "room_rental"]).optional().default("session"),
+    /** Pacote usado. Vazio com serviço de pacote = criar o pacote ao marcar. */
+    packageId: optionalId,
     officeId: optionalId,
     channelId: optionalId,
     modality: z.enum(["in_person", "online"], { error: "Escolha online ou presencial." }),

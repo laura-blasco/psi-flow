@@ -1,9 +1,9 @@
-import { Calculator, ChevronRight } from "lucide-react";
+import { Calculator, ChevronRight, Package } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { requireWorkspace } from "@/lib/auth/current-workspace";
-import { carregarCustosPrevistos, carregarEntradasDoMes } from "@/modules/financeiro/dados";
+import { carregarCustosPrevistos, carregarEntradasDoMes, carregarPacotesDoMes } from "@/modules/financeiro/dados";
 import { entradasDoMes } from "@/modules/financeiro/entradas";
 import { limitesDoMes, mesAtual, parseMes } from "@/modules/financeiro/mes";
 import { resumoDoMes } from "@/modules/financeiro/resumo";
@@ -20,13 +20,14 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
   const mes = parseMes(params.mes) ?? atual;
   const limites = limitesDoMes(mes, workspace.timezone);
 
-  const [custos, atendimentos] = await Promise.all([
+  const [custos, atendimentos, pacotes] = await Promise.all([
     carregarCustosPrevistos(supabase),
     carregarEntradasDoMes(supabase, limites),
+    carregarPacotesDoMes(supabase, limites),
   ]);
-  const entradas = entradasDoMes(atendimentos, limites);
+  const entradas = entradasDoMes(atendimentos, limites, pacotes);
   const resumo = resumoDoMes(custos, entradas);
-  const temEntradas = atendimentos.length > 0;
+  const temEntradas = atendimentos.length > 0 || pacotes.length > 0;
 
   return (
     <div className="space-y-6">
@@ -40,6 +41,20 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
         </div>
         <div className="space-y-6 lg:col-span-5">
           <CartaoEntradas entradas={temEntradas ? entradas : null} />
+          <Link href="/financeiro/pacotes" className="block rounded-card">
+            <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                <Package aria-hidden className="size-5" />
+              </span>
+              <span className="flex-1 space-y-1">
+                <span className="block font-semibold">Pacotes vendidos</span>
+                <span className="block text-sm text-ink-muted">
+                  Quantos encontros cada pacote já usou e quais faltam receber.
+                </span>
+              </span>
+              <ChevronRight aria-hidden className="size-5 text-ink-muted" />
+            </Card>
+          </Link>
           <Link href="/financeiro/simulador" className="block rounded-card">
             <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand text-on-brand">

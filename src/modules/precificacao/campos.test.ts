@@ -74,7 +74,8 @@ describe("leitura dos campos da tela", () => {
 
 describe("custos vindos do cadastro", () => {
   it("sem cadastro, mantém o exemplo", () => {
-    expect(camposComCustos([])).toBe(CAMPOS_INICIAIS);
+    expect(camposComCustos([])).toEqual(CAMPOS_INICIAIS);
+    expect(camposComCustos([], cents(80000)).outrasEntradas).toBe("800,00");
   });
 
   it("troca o exemplo pelos custos reais e preserva a origem até a entrada", () => {

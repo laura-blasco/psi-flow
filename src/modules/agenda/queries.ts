@@ -2,18 +2,24 @@ import "server-only";
 
 import type { requireWorkspace } from "@/lib/auth/current-workspace";
 
-import type { FormOptions } from "./appointment-form";
+import { packageUsage, type MeetingStatus } from "@/modules/servicos/cobranca";
+
+import type { FormOptions, PackageOption } from "./appointment-form";
 
 type Ctx = Awaited<ReturnType<typeof requireWorkspace>>;
 
 export const APPOINTMENT_COLUMNS =
-  "id, series_id, patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, status, price_cents, fee_cents, net_cents, expected_payment_on, paid_at, notes, patient:patients(full_name), service:services(name), office:offices(name), channel:channels(name)" as const;
+  "id, series_id, kind, package_id, patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, status, price_cents, fee_cents, net_cents, expected_payment_on, paid_at, notes, patient:patients(full_name), service:services(name), office:offices(name), channel:channels(name), package:packages(name, sessions_total)" as const;
 
 /** Cadastros ativos para os seletores da marcação + atalhos por paciente. */
 export async function loadFormOptions({ supabase }: Ctx): Promise<FormOptions & { lastAny: LastUsed | null }> {
-  const [patients, services, offices, channels, recent] = await Promise.all([
+  const [patients, services, offices, channels, recent, packages] = await Promise.all([
     supabase.from("patients").select("id, full_name").is("archived_at", null).order("full_name"),
-    supabase.from("services").select("id, name, price_cents, duration_minutes").is("archived_at", null).order("name"),
+    supabase
+      .from("services")
+      .select("id, name, price_cents, duration_minutes, kind, pricing, package_sessions, office_id")
+      .is("archived_at", null)
+      .order("name"),
     supabase.from("offices").select("id, name, kind").is("archived_at", null).order("name"),
     supabase
       .from("channels")
@@ -26,7 +32,32 @@ export async function loadFormOptions({ supabase }: Ctx): Promise<FormOptions & 
       .neq("status", "cancelled")
       .order("starts_at", { ascending: false })
       .limit(300),
+    supabase
+      .from("packages")
+      .select("id, name, patient_id, title, service_id, kind, sessions_total, appointments(status)")
+      .is("cancelled_at", null)
+      .order("sold_at", { ascending: false })
+      .limit(300),
   ]);
+
+  // Pacotes com encontros sobrando, para usar na marcação.
+  const activePackages: PackageOption[] = [];
+  for (const p of packages.data ?? []) {
+    const usage = packageUsage(
+      p.sessions_total,
+      p.appointments.map((a) => a.status as MeetingStatus),
+    );
+    activePackages.push({
+      id: p.id,
+      name: p.name,
+      patientId: p.patient_id,
+      title: p.title,
+      serviceId: p.service_id,
+      kind: p.kind,
+      total: usage.total,
+      used: usage.used,
+    });
+  }
 
   const lastByPatient: FormOptions["lastByPatient"] = {};
   for (const r of recent.data ?? []) {
@@ -47,7 +78,12 @@ export async function loadFormOptions({ supabase }: Ctx): Promise<FormOptions & 
       name: s.name,
       priceCents: s.price_cents,
       durationMinutes: s.duration_minutes,
+      kind: s.kind,
+      pricing: s.pricing,
+      packageSessions: s.package_sessions,
+      officeId: s.office_id,
     })),
+    packages: activePackages,
     defaultInPersonOfficeId,
     offices: activeOffices.map((o) => ({ id: o.id, name: o.name, virtual: o.kind === "virtual" })),
     channels: (channels.data ?? []).map((c) => ({

@@ -193,3 +193,28 @@ describe("validação da entrada", () => {
     expect(r.error?.issues.some((i) => i.path[0] === campo)).toBe(true);
   });
 });
+
+describe("sublocação abate os custos", () => {
+  it("com sublocação, o preço mínimo cai como se os custos fossem menores", () => {
+    const custosTotais = ok(base).custosFixosMes;
+    const comSublocacao = ok({ ...base, outrasEntradasMensais: cents(80000) });
+    const custosMenores = ok({
+      ...base,
+      custosFixos: [{ rotulo: "Custos", valorMensal: cents(custosTotais - 80000), origem: manual }],
+    });
+    expect(comSublocacao.custosFixosMes).toBe(custosTotais);
+    expect(comSublocacao.custosACobrir).toBe(custosTotais - 80000);
+    expect(comSublocacao.precoMinimo).toBe(custosMenores.precoMinimo);
+    expect(comSublocacao.precoEquilibrio).toBe(custosMenores.precoEquilibrio);
+  });
+
+  it("sublocação maior que os custos zera o equilíbrio e ajuda na meta", () => {
+    const r = ok({
+      ...base,
+      outrasEntradasMensais: cents(base.custosFixos.reduce((t, c) => t + c.valorMensal, 0) + 100000),
+    });
+    expect(r.custosACobrir).toBe(0);
+    expect(r.precoEquilibrio).toBe(0);
+    expect(r.precoMinimo).toBeLessThan(ok(base).precoMinimo);
+  });
+});

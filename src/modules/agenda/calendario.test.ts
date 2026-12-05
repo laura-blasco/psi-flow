@@ -72,6 +72,13 @@ describe("contagem por dia", () => {
     expect(activeCount(byDay.get("2026-12-04"))).toBe(2);
     expect(activeCount(byDay.get("2026-12-05"))).toBe(1);
     expect(activeCount(undefined)).toBe(0);
+    // Sublocação ocupa a sala, não a agenda da psicóloga.
+    expect(
+      activeCount([
+        { status: "scheduled", kind: "room_rental" },
+        { status: "done", kind: "session" },
+      ]),
+    ).toBe(1);
   });
 
   it("intensidade relativa ao dia mais cheio", () => {

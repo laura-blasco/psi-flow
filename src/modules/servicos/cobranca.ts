@@ -60,9 +60,7 @@ export function pricePerMeeting(totalCents: number, meetings: number): Cents {
 }
 
 /** "R$ 200,00 · 50 min", "R$ 180,00/hora", "R$ 600,00 · 4 encontros". */
-export function describeService(
-  s: PricedService & { durationMinutes: number },
-): string {
+export function describeService(s: PricedService & { durationMinutes: number }): string {
   const value = formatBRL(cents(s.priceCents));
   if (s.pricing === "per_hour") return `${value}/hora`;
   if (s.pricing === "package") return `${value} · ${s.packageSessions ?? 0} encontros`;

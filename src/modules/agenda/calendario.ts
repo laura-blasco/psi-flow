@@ -17,9 +17,19 @@ export function groupByDay<T extends { starts_at: string }>(rows: readonly T[], 
   return byDay;
 }
 
-/** Consultas que ocupam a agenda no dia (canceladas não contam). */
-export function activeCount(rows: ReadonlyArray<{ status: AppointmentStatus }> | undefined): number {
-  return (rows ?? []).filter((r) => r.status !== "cancelled").length;
+type CountedRow = { status: AppointmentStatus; kind?: "session" | "room_rental" };
+
+/**
+ * Ocupa a agenda da psicóloga: não cancelada e não é sublocação (a sala
+ * sublocada fica com outra profissional; o horário dela continua livre).
+ */
+export function occupiesAgenda(r: CountedRow): boolean {
+  return r.status !== "cancelled" && r.kind !== "room_rental";
+}
+
+/** Consultas que ocupam a agenda no dia (canceladas e sublocações não contam). */
+export function activeCount(rows: ReadonlyArray<CountedRow> | undefined): number {
+  return (rows ?? []).filter(occupiesAgenda).length;
 }
 
 /**

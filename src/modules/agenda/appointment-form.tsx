@@ -6,6 +6,7 @@ import { useState } from "react";
 import { centsToInput, formatBRL, parseBRL, cents } from "@/lib/format/money";
 import { ActionForm, FormField, FormSelect, FormTextArea, SubmitButton, useFormCtx } from "@/ui/form/action-form";
 import { cn } from "@/ui/cn";
+import { Segmented } from "@/ui/segmented";
 
 import { saveAppointment } from "./actions";
 import { appointmentNet } from "./money";
@@ -14,10 +15,40 @@ import { INTERVAL_LABEL, MAX_OCCURRENCES, describeRecurrence, recurrenceDates, s
 import { NEW_PATIENT } from "./schemas";
 import type { AppointmentModality } from "./status";
 import { isLocalDate, isLocalTime } from "./time";
+import {
+  describeService,
+  describeUsage,
+  hourlyPrice,
+  type ServiceKind,
+  type ServicePricing,
+} from "@/modules/servicos/cobranca";
+
+/** Pacote contratado (não cancelado) com o uso atual. */
+export type PackageOption = {
+  id: string;
+  name: string;
+  patientId: string | null;
+  title: string | null;
+  serviceId: string | null;
+  kind: ServiceKind;
+  total: number;
+  used: number;
+};
 
 export type FormOptions = {
   patients: { id: string; name: string }[];
-  services: { id: string; name: string; priceCents: number; durationMinutes: number }[];
+  services: {
+    id: string;
+    name: string;
+    priceCents: number;
+    durationMinutes: number;
+    kind: ServiceKind;
+    pricing: ServicePricing;
+    packageSessions: number | null;
+    officeId: string | null;
+  }[];
+  /** Pacotes não cancelados (com ou sem encontros sobrando). */
+  packages: PackageOption[];
   offices: { id: string; name: string; virtual: boolean }[];
   channels: { id: string; name: string; feeBps: number; feeFixedCents: number; payoutDays: number }[];
   /** Consultório presencial sugerido ao trocar para "Presencial" (último usado ou a única sala). */
@@ -39,6 +70,10 @@ export type FormInitial = {
   durationMinutes: string;
   price: string;
   notes: string;
+  /** Pacote que esta consulta usa (edição). */
+  packageId?: string;
+  /** Sublocação de sala (edição ou cópia). */
+  kind?: ServiceKind;
   /** Consulta de uma série: intervalo e quantas agendadas vêm depois desta. */
   series?: { intervalWeeks: number; followingCount: number };
 };
@@ -71,16 +106,40 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
   const [count, setCount] = useState("10");
   const [until, setUntil] = useState("");
   const [scope, setScope] = useState<"one" | "following">("one");
+  const [kind, setKind] = useState<ServiceKind>(
+    initial.kind ?? options.services.find((s) => s.id === initial.serviceId)?.kind ?? "session",
+  );
+  const [packageId, setPackageId] = useState(initial.packageId ?? "");
+  const [duration, setDuration] = useState(initial.durationMinutes);
 
   const service = options.services.find((s) => s.id === serviceId);
+  const isRental = kind === "room_rental";
+  const hasRentalServices = options.services.some((s) => s.kind === "room_rental");
+  const visibleServices = options.services.filter((s) => s.kind === kind);
+  const isPackageService = service?.pricing === "package";
+  // Pacotes que servem para esta consulta: mesmo serviço e mesma paciente (ou sem paciente).
+  const packageChoices = isPackageService
+    ? options.packages.filter(
+        (p) =>
+          p.serviceId === serviceId &&
+          (p.id === initial.packageId || (p.used < p.total && (isRental || !patientId || p.patientId === patientId))),
+      )
+    : [];
+  const chosenPackage = options.packages.find((p) => p.id === packageId);
+  const minutes = Number(duration || service?.durationMinutes || 50);
+  const suggested =
+    service?.pricing === "per_hour" && Number.isInteger(minutes) && minutes > 0
+      ? hourlyPrice(service.priceCents, minutes)
+      : (service?.priceCents ?? null);
   const channel = options.channels.find((c) => c.id === channelId);
   const isEditing = Boolean(initial.id);
 
   function choosePatient(id: string) {
     setPatientId(id);
     const last = options.lastByPatient[id];
+    if (!isEditing && service?.pricing === "package" && !last?.serviceId) chooseService(service.id, id);
     if (!last || isEditing) return;
-    if (last.serviceId && options.services.some((s) => s.id === last.serviceId)) chooseService(last.serviceId);
+    if (last.serviceId && options.services.some((s) => s.id === last.serviceId)) chooseService(last.serviceId, id);
     if (last.officeId && options.offices.some((o) => o.id === last.officeId)) chooseOffice(last.officeId);
     if (last.channelId && options.channels.some((c) => c.id === last.channelId)) setChannelId(last.channelId);
   }
@@ -98,9 +157,34 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
     }
   }
 
-  function chooseService(id: string) {
+  function chooseService(id: string, forPatient: string = patientId) {
     setServiceId(id);
     setPrice(""); // vazio = valor do serviço (mostrado como sugestão)
+    const next = options.services.find((s) => s.id === id);
+    if (next?.kind === "room_rental" && next.officeId) chooseOffice(next.officeId);
+    // Pacote: usa o da paciente que ainda tem encontros; senão, cria um novo.
+    const usable =
+      next?.pricing === "package"
+        ? options.packages.find(
+            (p) =>
+              p.serviceId === id &&
+              p.used < p.total &&
+              (next.kind === "room_rental" || (forPatient && p.patientId === forPatient)),
+          )
+        : undefined;
+    setPackageId(usable?.id ?? "");
+  }
+
+  /** Consulta ou sublocação de sala: troca a lista de serviços e esconde a paciente. */
+  function chooseKind(value: ServiceKind) {
+    setKind(value);
+    if (value === "room_rental") {
+      setPatientId("");
+      const first = options.services.find((s) => s.kind === "room_rental");
+      chooseService(first?.id ?? "");
+    } else if (service?.kind === "room_rental") {
+      chooseService("");
+    }
   }
 
   function chooseOffice(id: string) {
@@ -109,7 +193,8 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
     if (office) setModality(office.virtual ? "online" : "in_person");
   }
 
-  const effectivePrice = price ? parseBRL(price) : (service?.priceCents ?? null);
+  const coveredByPackage = isPackageService && Boolean(chosenPackage);
+  const effectivePrice = coveredByPackage ? null : price ? parseBRL(price) : suggested;
   const net =
     effectivePrice !== null && channel && (channel.feeBps || channel.feeFixedCents)
       ? appointmentNet(effectivePrice, channel.feeBps, channel.feeFixedCents)
@@ -119,37 +204,64 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
     <>
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="modality" value={modality} />
+      <input type="hidden" name="kind" value={kind} />
 
-      <FormSelect
-        label="Paciente"
-        name="patientId"
-        value={patientId}
-        onChange={(e) => choosePatient(e.target.value)}
-        options={[
-          { value: "", label: "Consulta avulsa (sem paciente)" },
-          { value: NEW_PATIENT, label: "+ Cadastrar nova paciente" },
-          ...options.patients.map((p) => ({ value: p.id, label: p.name })),
-        ]}
-      />
-
-      {patientId === NEW_PATIENT && (
-        <NewPatientField
-          patients={options.patients}
-          defaultValue={state.values?.newPatientName ?? ""}
-          onUseExisting={choosePatient}
+      {(hasRentalServices || isRental) && !(isEditing && initial.packageId) && (
+        <Segmented
+          legend="O que vai marcar"
+          value={kind}
+          onChange={chooseKind}
+          options={[
+            { value: "session", label: "Consulta" },
+            { value: "room_rental", label: "Sublocação de sala" },
+          ]}
         />
       )}
 
-      {!patientId && (
+      {isRental ? (
         <FormField
-          label="Nome da consulta avulsa"
+          label="Quem subloca"
           name="title"
           required
           autoComplete="off"
           maxLength={120}
-          placeholder="Ex.: Avaliação, Supervisão"
+          placeholder="Ex.: Dra. Paula (psicóloga)"
           defaultValue={initial.title}
         />
+      ) : (
+        <>
+          <FormSelect
+            label="Paciente"
+            name="patientId"
+            value={patientId}
+            onChange={(e) => choosePatient(e.target.value)}
+            options={[
+              { value: "", label: "Consulta avulsa (sem paciente)" },
+              { value: NEW_PATIENT, label: "+ Cadastrar nova paciente" },
+              ...options.patients.map((p) => ({ value: p.id, label: p.name })),
+            ]}
+          />
+
+          {patientId === NEW_PATIENT && (
+            <NewPatientField
+              patients={options.patients}
+              defaultValue={state.values?.newPatientName ?? ""}
+              onUseExisting={choosePatient}
+            />
+          )}
+
+          {!patientId && (
+            <FormField
+              label="Nome da consulta avulsa"
+              name="title"
+              required
+              autoComplete="off"
+              maxLength={120}
+              placeholder="Ex.: Avaliação, Supervisão"
+              defaultValue={initial.title}
+            />
+          )}
+        </>
       )}
 
       <div className="grid grid-cols-2 gap-4">
@@ -209,13 +321,48 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
         value={serviceId}
         onChange={(e) => chooseService(e.target.value)}
         options={[
-          { value: "", label: "Sem serviço" },
-          ...options.services.map((s) => ({
-            value: s.id,
-            label: `${s.name} · ${formatBRL(cents(s.priceCents))} · ${s.durationMinutes} min`,
-          })),
+          { value: "", label: isRental ? "Escolha a sublocação" : "Sem serviço" },
+          ...visibleServices.map((s) => ({ value: s.id, label: `${s.name} · ${describeService(s)}` })),
+          // Serviço arquivado ou de outro tipo que a consulta já usa continua na lista.
+          ...(service && service.kind !== kind ? [{ value: service.id, label: service.name }] : []),
         ]}
       />
+
+      {isPackageService && (
+        <div className="space-y-3 rounded-2xl bg-brand-soft/60 p-4">
+          <FormSelect
+            label="Pacote"
+            name="packageId"
+            value={packageId}
+            onChange={(e) => setPackageId(e.target.value)}
+            options={[
+              ...(isEditing && !initial.packageId
+                ? [{ value: "", label: "Escolha o pacote" }]
+                : isEditing
+                  ? []
+                  : [
+                      {
+                        value: "",
+                        label: `Novo pacote · ${service.packageSessions ?? 0} encontros`,
+                      },
+                    ]),
+              ...packageChoices.map((p) => ({
+                value: p.id,
+                label: `${p.title ?? options.patients.find((x) => x.id === p.patientId)?.name ?? p.name} · ${describeUsage(p)}`,
+              })),
+            ]}
+          />
+          <p className="text-sm text-brand-strong" aria-live="polite">
+            {chosenPackage
+              ? `Esta consulta usa um encontro do pacote (${describeUsage(chosenPackage)}${
+                  chosenPackage.id === initial.packageId ? "" : " até agora"
+                }). O valor já está no pacote.`
+              : `Cria o pacote agora: ${service.packageSessions ?? 0} encontros por ${formatBRL(
+                  cents(price ? (parseBRL(price) ?? service.priceCents) : service.priceCents),
+                )}, uma entrada só no financeiro. Esta consulta (e as repetições) usam os encontros.`}
+          </p>
+        </div>
+      )}
 
       <fieldset>
         <legend className="mb-1.5 block text-sm font-semibold text-ink">Modalidade</legend>
@@ -269,22 +416,36 @@ function Fields({ options, initial }: { options: FormOptions; initial: FormIniti
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <FormField
-          label="Valor (R$)"
-          name="price"
-          inputMode="decimal"
-          autoComplete="off"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          placeholder={service ? centsToInput(service.priceCents) : "0,00"}
-          hint={service && !price ? "Do serviço" : undefined}
-        />
+        {coveredByPackage ? (
+          <div className="space-y-1.5">
+            <p className="text-sm font-semibold text-ink">Valor</p>
+            <p className="flex min-h-11 items-center text-sm text-ink-muted">No pacote</p>
+          </div>
+        ) : (
+          <FormField
+            label={isPackageService ? "Valor do pacote (R$)" : "Valor (R$)"}
+            name="price"
+            inputMode="decimal"
+            autoComplete="off"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder={suggested !== null ? centsToInput(suggested) : "0,00"}
+            hint={
+              service && !price
+                ? service.pricing === "per_hour"
+                  ? `${formatBRL(cents(service.priceCents))}/h × ${minutes} min`
+                  : "Do serviço"
+                : undefined
+            }
+          />
+        )}
         <FormField
           label="Duração (min)"
           name="durationMinutes"
           inputMode="numeric"
           autoComplete="off"
-          defaultValue={initial.durationMinutes}
+          value={duration}
+          onChange={(e) => setDuration(e.target.value)}
           placeholder={String(service?.durationMinutes ?? 50)}
         />
       </div>
@@ -373,49 +534,6 @@ function NewPatientField({
         </p>
       )}
     </div>
-  );
-}
-
-type Option<T extends string> = { value: T; label: string; icon?: React.ReactNode };
-
-/** Escolha de um toque entre poucas opções (mesmo visual da modalidade). */
-function Segmented<T extends string>({
-  legend,
-  name,
-  value,
-  onChange,
-  options,
-}: {
-  legend: string;
-  name?: string;
-  value: T;
-  onChange: (v: T) => void;
-  options: Option<T>[];
-}) {
-  return (
-    <fieldset>
-      <legend className="mb-1.5 block text-sm font-semibold text-ink">{legend}</legend>
-      {name && <input type="hidden" name={name} value={value} />}
-      <div className={cn("grid gap-2", options.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
-        {options.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            aria-pressed={value === o.value}
-            onClick={() => onChange(o.value)}
-            className={cn(
-              "flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition-all",
-              value === o.value
-                ? "bg-brand text-on-brand shadow-inset"
-                : "bg-surface text-ink-muted shadow-raised-sm hover:text-ink",
-            )}
-          >
-            {o.icon}
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </fieldset>
   );
 }
 

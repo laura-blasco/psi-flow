@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   MAX_OCCURRENCES,
+  competes,
   daysBetween,
   describeRecurrence,
   findClashes,
@@ -113,5 +114,20 @@ describe("formulário com repetição", () => {
   it("recusa intervalo desconhecido e escopo inválido", () => {
     expect(appointmentSchema.safeParse({ ...base, repeat: "3" }).success).toBe(false);
     expect(appointmentSchema.safeParse({ ...base, scope: "todas" }).success).toBe(false);
+  });
+});
+
+describe("o que bate com o quê", () => {
+  const consulta = (office_id: string | null) => ({ kind: "session" as const, office_id });
+  const sublocacao = (office_id: string | null) => ({ kind: "room_rental" as const, office_id });
+  it("duas consultas sempre disputam a psicóloga", () => {
+    expect(competes(consulta("sala1"), consulta("online"))).toBe(true);
+  });
+  it("sublocação disputa só a mesma sala", () => {
+    expect(competes(sublocacao("sala1"), consulta("sala1"))).toBe(true);
+    expect(competes(consulta("sala1"), sublocacao("sala1"))).toBe(true);
+    expect(competes(sublocacao("sala1"), consulta("online"))).toBe(false);
+    expect(competes(sublocacao("sala1"), sublocacao("sala2"))).toBe(false);
+    expect(competes(sublocacao(null), sublocacao(null))).toBe(false);
   });
 });

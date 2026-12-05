@@ -7,11 +7,17 @@ import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { NOT_FOUND_STATE, dbErrorState, saved } from "@/lib/forms/action-result";
 import { formDataToObject, toFieldErrors, uuid, type FormState } from "@/lib/forms/form-state";
 
-import { findClashes, recurrenceDates, shiftDate, type Recurrence } from "./recorrencia";
+import { suggestedPrice, type PricedService, type ServicePricing } from "@/modules/servicos/cobranca";
+
+import { competes, findClashes, recurrenceDates, shiftDate, type BookingSpace, type Recurrence } from "./recorrencia";
 import { appointmentSchema, idSchema, paidSchema, statusSchema } from "./schemas";
 import { addDays, formatDayLabel, instantToZoned, minutesBetween, zonedToInstant, type LocalDate } from "./time";
 
 const DEFAULT_DURATION = 50;
+
+function toPriced(s: { pricing: ServicePricing; price_cents: number }): PricedService {
+  return { pricing: s.pricing, priceCents: s.price_cents };
+}
 
 function revalidate() {
   revalidatePath("/agenda", "layout");
@@ -45,7 +51,7 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     input.serviceId
       ? supabase
           .from("services")
-          .select("price_cents, duration_minutes")
+          .select("name, price_cents, duration_minutes, kind, pricing, package_sessions")
           .eq("id", input.serviceId)
           .eq("workspace_id", workspace.id)
           .maybeSingle()
@@ -61,7 +67,7 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     input.id
       ? supabase
           .from("appointments")
-          .select("channel_id, series_id, starts_at")
+          .select("channel_id, series_id, starts_at, package_id")
           .eq("id", input.id)
           .eq("workspace_id", workspace.id)
           .maybeSingle()
@@ -71,6 +77,16 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
   if (input.channelId && !channel?.data) return { fieldErrors: { channelId: "Canal não encontrado." }, values: raw };
   const current = existing?.data;
   if (input.id && !current) return NOT_FOUND_STATE;
+  const svc = service?.data ?? null;
+
+  // O serviço decide se é sublocação; sem serviço, vale o que a tela escolheu.
+  const kind = svc?.kind ?? input.kind;
+  if (kind === "room_rental") {
+    // Sublocação não tem paciente: é de outra profissional (o banco também exige).
+    input.patientId = null;
+    input.newPatientName = null;
+    if (!input.title) return { fieldErrors: { title: "Quem subloca a sala?" }, values: raw };
+  }
 
   const duration = input.durationMinutes ?? service?.data?.duration_minutes ?? DEFAULT_DURATION;
   const slot = (date: LocalDate) => {
@@ -110,6 +126,52 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     }
   }
 
+  // Pacote: usa um existente (conferindo os encontros que sobram) ou cria um ao marcar.
+  let packageId: string | null = null;
+  let newPackage = false;
+  if (svc?.pricing === "package") {
+    if (input.packageId) {
+      const { data: pkg } = await supabase
+        .from("packages")
+        .select("id, sessions_total, cancelled_at, appointments(id, status)")
+        .eq("id", input.packageId)
+        .eq("workspace_id", workspace.id)
+        .maybeSingle();
+      if (!pkg) return { fieldErrors: { packageId: "Pacote não encontrado." }, values: raw };
+      const own = new Set(targets.flatMap((t) => (t.id ? [t.id] : [])));
+      const usedByOthers = pkg.appointments.filter((a) => a.status !== "cancelled" && !own.has(a.id)).length;
+      const left = pkg.sessions_total - usedByOthers;
+      if (pkg.cancelled_at && !(input.id && current?.package_id === pkg.id)) {
+        return { fieldErrors: { packageId: "Este pacote foi cancelado." }, values: raw };
+      }
+      if (targets.length > left) {
+        return {
+          fieldErrors: {
+            form:
+              left <= 0
+                ? `Os ${pkg.sessions_total} encontros deste pacote já foram usados. Escolha "Novo pacote".`
+                : `O pacote tem ${left === 1 ? "1 encontro sobrando" : `${left} encontros sobrando`} e esta marcação usa ${targets.length}. Diminua as repetições.`,
+          },
+          values: raw,
+        };
+      }
+      packageId = pkg.id;
+    } else if (input.id) {
+      return { fieldErrors: { packageId: "Escolha o pacote desta consulta." }, values: raw };
+    } else {
+      const total = svc.package_sessions ?? 0;
+      if (targets.length > total) {
+        return {
+          fieldErrors: {
+            form: `O pacote tem ${total} encontros e a repetição marca ${targets.length}. Diminua as repetições.`,
+          },
+          values: raw,
+        };
+      }
+      newPackage = true;
+    }
+  }
+
   // Horário que bate com outra consulta: avisa uma vez; tocar de novo confirma.
   // A chave muda se dia, hora, duração ou repetição mudarem, e aí confere de novo.
   const conflictKey = [
@@ -121,7 +183,7 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     input.scope,
   ].join("|");
   if (raw.confirmarConflito !== conflictKey) {
-    const message = await clashMessage(supabase, workspace.id, tz, targets);
+    const message = await clashMessage(supabase, workspace.id, tz, targets, { kind, office_id: input.officeId });
     if (message) {
       return { fieldErrors: { form: message }, values: { ...raw, confirmarConflito: conflictKey } };
     }
@@ -139,7 +201,40 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     if (error) return dbErrorState(error, "saveAppointment");
     createdPatientId = patient.id;
   }
+
+  // Pacote novo (serviço de pacote, sem escolher um existente): uma entrada só no
+  // financeiro, com o valor digitado (ou o do serviço) e as condições do canal.
+  if (newPackage && svc) {
+    const { data: pkg, error } = await supabase
+      .from("packages")
+      .insert({
+        workspace_id: workspace.id,
+        patient_id: input.patientId ?? createdPatientId,
+        title: input.patientId || createdPatientId ? null : input.title,
+        service_id: input.serviceId,
+        office_id: input.officeId,
+        channel_id: input.channelId,
+        kind,
+        name: svc.name,
+        sessions_total: svc.package_sessions ?? 1,
+        price_cents: input.price ?? svc.price_cents,
+        fee_bps: channel?.data?.fee_bps ?? 0,
+        fee_fixed_cents: channel?.data?.fee_fixed_cents ?? 0,
+        payout_days: channel?.data?.payout_days ?? 0,
+      })
+      .select("id")
+      .single();
+    if (error) {
+      if (createdPatientId) await supabase.from("patients").delete().eq("id", createdPatientId);
+      return dbErrorState(error, "saveAppointment");
+    }
+    packageId = pkg.id;
+  }
+  const createdPackageId = newPackage ? packageId : null;
+
   const undoPatient = async () => {
+    // O pacote recém-criado não tem encontros: o banco deixa apagar.
+    if (createdPackageId) await supabase.from("packages").delete().eq("id", createdPackageId);
     if (createdPatientId) await supabase.from("patients").delete().eq("id", createdPatientId);
   };
 
@@ -150,7 +245,10 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     office_id: input.officeId,
     channel_id: input.channelId,
     modality: input.modality,
-    price_cents: input.price ?? service?.data?.price_cents ?? 0,
+    // Com pacote, o dinheiro está no pacote: a consulta fica com valor zero.
+    price_cents: packageId ? 0 : (input.price ?? (svc ? suggestedPrice(toPriced(svc), duration) : 0)),
+    kind,
+    package_id: packageId,
     notes: input.notes,
   };
 
@@ -235,13 +333,14 @@ async function clashMessage(
   workspaceId: string,
   tz: string,
   targets: Target[],
+  space: BookingSpace,
 ): Promise<string | null> {
   if (!targets.length) return null;
   const from = new Date(Math.min(...targets.map((t) => t.start.getTime())));
   const to = new Date(Math.max(...targets.map((t) => t.end.getTime())));
   const { data } = await supabase
     .from("appointments")
-    .select("id, starts_at, ends_at")
+    .select("id, starts_at, ends_at, kind, office_id")
     .eq("workspace_id", workspaceId)
     .neq("status", "cancelled")
     .lt("starts_at", to.toISOString())
@@ -249,7 +348,8 @@ async function clashMessage(
     .order("starts_at")
     .limit(1000);
   const own = new Set(targets.flatMap((t) => (t.id ? [t.id] : [])));
-  const busy = data ?? [];
+  // Consulta disputa o horário da psicóloga; sublocação disputa a sala.
+  const busy = (data ?? []).filter((b) => competes(space, b));
   const clashes = findClashes(targets, busy, own);
   if (!clashes.length) return null;
 
@@ -281,7 +381,7 @@ export async function repeatAppointment(_prev: FormState, formData: FormData): P
   const { data: appt } = await supabase
     .from("appointments")
     .select(
-      "id, patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, price_cents, fee_bps, fee_fixed_cents, payout_days, notes",
+      "id, patient_id, title, service_id, office_id, channel_id, modality, starts_at, ends_at, price_cents, fee_bps, fee_fixed_cents, payout_days, notes, kind, package_id",
     )
     .eq("id", parsed.data.id)
     .eq("workspace_id", workspace.id)
@@ -294,8 +394,22 @@ export async function repeatAppointment(_prev: FormState, formData: FormData): P
   const end = new Date(start.getTime() + minutesBetween(appt.starts_at, appt.ends_at) * 60_000);
 
   const target = { date: nextDate, start, end };
-  if (await clashMessage(supabase, workspace.id, tz, [target])) {
+  if (await clashMessage(supabase, workspace.id, tz, [target], { kind: appt.kind, office_id: appt.office_id })) {
     redirect(`/agenda/nova?copiar=${appt.id}&dia=${nextDate}&conflito=1`);
+  }
+
+  // Pacote: só repete se ainda sobrar encontro (o banco também confere).
+  if (appt.package_id) {
+    const { data: pkg } = await supabase
+      .from("packages")
+      .select("sessions_total, cancelled_at, appointments(status)")
+      .eq("id", appt.package_id)
+      .eq("workspace_id", workspace.id)
+      .maybeSingle();
+    const used = pkg?.appointments.filter((a) => a.status !== "cancelled").length ?? 0;
+    if (!pkg || pkg.cancelled_at || used >= pkg.sessions_total) {
+      return { error: "O pacote desta consulta já usou todos os encontros. Marque pela agenda com um pacote novo." };
+    }
   }
 
   // Condições atuais do canal (a taxa pode ter mudado desde a última consulta).
@@ -323,6 +437,8 @@ export async function repeatAppointment(_prev: FormState, formData: FormData): P
     fee_fixed_cents: channel?.fee_fixed_cents ?? appt.fee_fixed_cents,
     payout_days: channel?.payout_days ?? appt.payout_days,
     notes: appt.notes,
+    kind: appt.kind,
+    package_id: appt.package_id,
   });
   if (error) return dbErrorState(error, "repeatAppointment");
   revalidate();

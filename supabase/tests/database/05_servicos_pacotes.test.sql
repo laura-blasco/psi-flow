@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(24);
+select plan(26);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-4111-8111-111111111111', 'ana@exemplo.test', '{}'),
@@ -165,6 +165,15 @@ select throws_ok(
   $$ insert into packages (workspace_id, patient_id, kind, name, sessions_total, price_cents)
      values (current_setting('teste.ws_ana')::uuid, current_setting('teste.paciente')::uuid, 'room_rental', 'x', 4, 1) $$,
   '23514', null, 'pacote de sublocação não tem paciente');
+
+delete from packages where id = current_setting('teste.pacote')::uuid;
+select is((select count(*)::int from packages where id = current_setting('teste.pacote')::uuid), 1,
+  'pacote com encontros não é apagado');
+select lives_ok(
+  $$ with p as (insert into packages (workspace_id, title, name, sessions_total, price_cents)
+       values (current_setting('teste.ws_ana')::uuid, 'Engano', 'Pacote', 4, 1000) returning id)
+     delete from packages where id in (select id from p) $$,
+  'pacote sem encontros pode ser apagado');
 
 set local role anon;
 select throws_ok($$ select count(*) from packages $$, '42501', null, 'anônimo não lê pacotes');
