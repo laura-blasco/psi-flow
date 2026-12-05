@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { cents, formatBRL } from "@/lib/format/money";
-import { activeCount, groupByDay } from "@/modules/agenda/calendario";
+import { activeCount, atendimentosLabel, groupByDay } from "@/modules/agenda/calendario";
 import { DayList, type AgendaRow, type BusyBlock } from "@/modules/agenda/day-list";
 import { MonthCalendar } from "@/modules/agenda/month-calendar";
 import { APPOINTMENT_COLUMNS } from "@/modules/agenda/queries";
@@ -19,6 +19,7 @@ import {
   formatWeekLabel,
   instantToZoned,
   isLocalDate,
+  isWeekend,
   monthGridRange,
   sameMonth,
   todayIn,
@@ -34,12 +35,12 @@ import { ToastFromQuery } from "@/ui/toast";
 export const metadata: Metadata = { title: "Agenda" };
 
 const AVISOS = {
-  marcada: "Consulta marcada.",
-  serie: "Consultas recorrentes marcadas.",
-  "marcada-paciente": "Consulta marcada e paciente cadastrada. Complete o perfil quando quiser.",
-  "serie-paciente": "Consultas marcadas e paciente cadastrada. Complete o perfil quando quiser.",
-  "serie-cancelada": "Consultas da série canceladas.",
-  apagada: "Consulta apagada.",
+  marcada: "Atendimento marcado.",
+  serie: "Atendimentos recorrentes marcados.",
+  "marcada-paciente": "Atendimento marcado e paciente cadastrada. Complete o perfil quando quiser.",
+  "serie-paciente": "Atendimentos marcados e paciente cadastrada. Complete o perfil quando quiser.",
+  "serie-cancelada": "Atendimentos da série cancelados.",
+  apagada: "Atendimento apagado.",
 };
 
 const navButton =
@@ -130,6 +131,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
           {days.map((d) => {
             const count = activeCount(byDay.get(d));
             const selected = d === day;
+            const weekend = isWeekend(d);
             return (
               <Link
                 key={d}
@@ -137,12 +139,14 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                 replace
                 scroll={false}
                 aria-current={selected ? "date" : undefined}
-                aria-label={`${formatDayLabel(d)}, ${count} ${count === 1 ? "consulta" : "consultas"}`}
+                aria-label={`${formatDayLabel(d)}${weekend ? ", fim de semana" : ""}, ${atendimentosLabel(count)}`}
                 className={cn(
                   "flex min-h-16 flex-col items-center justify-center rounded-xl text-xs transition-all",
                   selected
                     ? "bg-brand text-on-brand shadow-brand"
-                    : "border border-hairline bg-surface text-ink shadow-raised-sm hover:bg-surface-raised",
+                    : weekend
+                      ? "border border-hairline bg-weekend text-ink hover:bg-brand-soft"
+                      : "border border-hairline bg-surface text-ink shadow-raised-sm hover:bg-surface-raised",
                   d === today && !selected && "ring-2 ring-brand/40",
                 )}
               >
@@ -150,7 +154,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                   {weekdayShort(d)}
                 </span>
                 <span className="text-lg leading-tight font-bold tabular-nums">{Number(d.slice(8))}</span>
-                {/* Até 3 consultas, um pontinho cada (lê-se de relance); acima disso, o número. */}
+                {/* Até 3 atendimentos, um pontinho cada (lê-se de relance); acima disso, o número. */}
                 <span
                   aria-hidden
                   className={cn(
@@ -182,21 +186,21 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
             href={`/agenda/nova?dia=${day}`}
             className="hidden min-h-11 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-on-brand shadow-brand hover:bg-brand-strong lg:inline-flex"
           >
-            <Plus aria-hidden className="size-4" /> Nova consulta
+            <Plus aria-hidden className="size-4" /> Novo atendimento
           </Link>
         </div>
         <DayList rows={dayRows} busy={dayBusy} timeZone={tz} day={day} />
       </section>
 
       <p className="text-sm text-ink-muted">
-        {periodLabel}: {summary.count} {summary.count === 1 ? "consulta" : "consultas"} ·{" "}
+        {periodLabel}: {atendimentosLabel(summary.count)} ·{" "}
         <span className="whitespace-nowrap">{formatBRL(cents(summary.net))} líquido previsto</span> ·{" "}
         <span className="whitespace-nowrap">{formatBRL(cents(summary.received))} recebido</span>
       </p>
 
       <ShortcutHint
         items={[
-          ["N", "nova consulta"],
+          ["N", "novo atendimento"],
           ["← →", "dia"],
           ["↑ ↓", "semana"],
           ["PgUp PgDn", isMonth ? "mês" : "semana"],

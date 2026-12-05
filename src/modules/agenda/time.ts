@@ -221,3 +221,9 @@ export function formatMonthLabel(date: LocalDate): string {
   const [y, m] = date.split("-").map(Number) as [number, number];
   return `${MONTHS_LONG[m - 1]} de ${y}`;
 }
+
+/** Sábado ou domingo (destacados em cinza no calendário). */
+export function isWeekend(date: LocalDate): boolean {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return day === 0 || day === 6;
+}

@@ -38,6 +38,8 @@
   --color-peach: #f3cdb9;
   --color-blush: #ecc4d0;
   --color-sage: #d9e5d4;
+  /* Sábado e domingo no calendário: cinza porcelana (tinta 12:1, secundário 5,7:1). */
+  --color-weekend: #e8e3e4;
 
   --color-positive: #2f6a4a;
   --color-positive-soft: #e3eee3;

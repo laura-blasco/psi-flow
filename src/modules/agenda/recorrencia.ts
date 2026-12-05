@@ -38,11 +38,11 @@ export function describeRecurrence(start: LocalDate, time: LocalTime, intervalWe
   return `A cada ${intervalWeeks} semanas, ${day} às ${time}`;
 }
 
-/** Resumo para conferir antes de marcar: "10 consultas, até ter, 10 de fev". */
+/** Resumo para conferir antes de marcar: "10 atendimentos, até ter, 10 de fev". */
 export function summarizeDates(dates: LocalDate[]): string {
   if (!dates.length) return "Nenhuma data no período.";
   const last = dates.at(-1)!;
-  return `${dates.length} ${dates.length === 1 ? "consulta" : "consultas"}, até ${formatDayLabel(last)}`;
+  return `${dates.length} ${dates.length === 1 ? "atendimento" : "atendimentos"}, até ${formatDayLabel(last)}`;
 }
 
 const WEEKDAY_LONG = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];

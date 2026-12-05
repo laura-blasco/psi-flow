@@ -97,10 +97,10 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
 
       <Card className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-ink">Consultas</h2>
+          <h2 className="text-base font-bold text-ink">Atendimentos</h2>
           {!patient.archived_at && (
             <Link href={`/agenda/nova?paciente=${patient.id}`} className={`${quickAction} flex-none`}>
-              <CalendarPlus aria-hidden className="size-4" /> Marcar consulta
+              <CalendarPlus aria-hidden className="size-4" /> Marcar atendimento
             </Link>
           )}
         </div>
@@ -119,7 +119,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
                     </span>
                     <span className="text-ink-muted">
                       {STATUS_LABEL[a.status]}
-                      {a.paid_at ? " · paga" : ""}
+                      {a.paid_at ? " · pago" : ""}
                     </span>
                   </Link>
                 </li>
@@ -127,7 +127,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             })}
           </ul>
         ) : (
-          <p className="text-sm text-ink-muted">Nenhuma consulta ainda.</p>
+          <p className="text-sm text-ink-muted">Nenhum atendimento ainda.</p>
         )}
       </Card>
 

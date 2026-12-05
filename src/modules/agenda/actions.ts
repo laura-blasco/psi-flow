@@ -9,6 +9,7 @@ import { formDataToObject, toFieldErrors, uuid, type FormState } from "@/lib/for
 
 import { suggestedPrice, type PricedService, type ServicePricing } from "@/modules/servicos/cobranca";
 
+import { packageFit, packageFitMessage } from "./pacote-marcacao";
 import { competes, findClashes, recurrenceDates, shiftDate, type BookingSpace, type Recurrence } from "./recorrencia";
 import { appointmentSchema, idSchema, paidSchema, statusSchema } from "./schemas";
 import { addDays, formatDayLabel, instantToZoned, minutesBetween, zonedToInstant, type LocalDate } from "./time";
@@ -126,48 +127,46 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     }
   }
 
-  // Pacote: usa um existente (conferindo os encontros que sobram) ou cria um ao marcar.
+  // Pacote: usa um existente (conferindo os encontros que sobram) ou cria um ao
+  // marcar. Encontros e valor vêm pré-preenchidos do cadastro, mas a pessoa pode
+  // mudá-los aqui; no pacote existente, a mudança vale para o pacote inteiro.
   let packageId: string | null = null;
   let newPackage = false;
+  let packageEdit: { id: string; before: { sessions_total: number; price_cents: number } } | null = null;
+  const packagePatch: { sessions_total?: number; price_cents?: number } = {};
   if (svc?.pricing === "package") {
     if (input.packageId) {
       const { data: pkg } = await supabase
         .from("packages")
-        .select("id, sessions_total, cancelled_at, appointments(id, status)")
+        .select("id, sessions_total, price_cents, cancelled_at, appointments(id, status)")
         .eq("id", input.packageId)
         .eq("workspace_id", workspace.id)
         .maybeSingle();
       if (!pkg) return { fieldErrors: { packageId: "Pacote não encontrado." }, values: raw };
-      const own = new Set(targets.flatMap((t) => (t.id ? [t.id] : [])));
-      const usedByOthers = pkg.appointments.filter((a) => a.status !== "cancelled" && !own.has(a.id)).length;
-      const left = pkg.sessions_total - usedByOthers;
       if (pkg.cancelled_at && !(input.id && current?.package_id === pkg.id)) {
         return { fieldErrors: { packageId: "Este pacote foi cancelado." }, values: raw };
       }
-      if (targets.length > left) {
-        return {
-          fieldErrors: {
-            form:
-              left <= 0
-                ? `Os ${pkg.sessions_total} encontros deste pacote já foram usados. Escolha "Novo pacote".`
-                : `O pacote tem ${left === 1 ? "1 encontro sobrando" : `${left} encontros sobrando`} e esta marcação usa ${targets.length}. Diminua as repetições.`,
-          },
-          values: raw,
-        };
+      const own = new Set(targets.flatMap((t) => (t.id ? [t.id] : [])));
+      const usedByOthers = pkg.appointments.filter((a) => a.status !== "cancelled" && !own.has(a.id)).length;
+      const total = input.packageSessions ?? pkg.sessions_total;
+      const fit = packageFit(total, usedByOthers, targets.length);
+      if (!fit.ok) {
+        return fit.reason === "below_used"
+          ? { fieldErrors: { packageSessions: packageFitMessage(fit, total) }, values: raw }
+          : { fieldErrors: { form: packageFitMessage(fit, total) }, values: raw };
+      }
+      if (total !== pkg.sessions_total) packagePatch.sessions_total = total;
+      if (input.price !== null && input.price !== pkg.price_cents) packagePatch.price_cents = input.price;
+      if (Object.keys(packagePatch).length) {
+        packageEdit = { id: pkg.id, before: { sessions_total: pkg.sessions_total, price_cents: pkg.price_cents } };
       }
       packageId = pkg.id;
     } else if (input.id) {
-      return { fieldErrors: { packageId: "Escolha o pacote desta consulta." }, values: raw };
+      return { fieldErrors: { packageId: "Escolha o pacote deste atendimento." }, values: raw };
     } else {
-      const total = svc.package_sessions ?? 0;
-      if (targets.length > total) {
-        return {
-          fieldErrors: {
-            form: `O pacote tem ${total} encontros e a repetição marca ${targets.length}. Diminua as repetições.`,
-          },
-          values: raw,
-        };
-      }
+      const total = input.packageSessions ?? svc.package_sessions ?? 1;
+      const fit = packageFit(total, 0, targets.length);
+      if (!fit.ok) return { fieldErrors: { form: packageFitMessage(fit, total) }, values: raw };
       newPackage = true;
     }
   }
@@ -223,7 +222,7 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
         channel_id: input.channelId,
         kind,
         name: svc.name,
-        sessions_total: svc.package_sessions ?? 1,
+        sessions_total: input.packageSessions ?? svc.package_sessions ?? 1,
         price_cents: input.price ?? svc.price_cents,
         fee_bps: channel?.data?.fee_bps ?? 0,
         fee_fixed_cents: channel?.data?.fee_fixed_cents ?? 0,
@@ -239,9 +238,30 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
   }
   const createdPackageId = newPackage ? packageId : null;
 
+  // Pacote existente com encontros ou valor mudados agora: grava antes dos
+  // atendimentos (o banco confere o limite pelo total novo) e volta se falhar.
+  if (packageEdit) {
+    const { error } = await supabase
+      .from("packages")
+      .update(packagePatch)
+      .eq("id", packageEdit.id)
+      .eq("workspace_id", workspace.id);
+    if (error) {
+      await undoNewPatient();
+      return dbErrorState(error, "saveAppointment");
+    }
+  }
+
   const undoPatient = async () => {
     // O pacote recém-criado não tem encontros: o banco deixa apagar.
     if (createdPackageId) await supabase.from("packages").delete().eq("id", createdPackageId);
+    if (packageEdit) {
+      await supabase
+        .from("packages")
+        .update(packageEdit.before)
+        .eq("id", packageEdit.id)
+        .eq("workspace_id", workspace.id);
+    }
     await undoNewPatient();
   };
 
@@ -293,8 +313,8 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     const others = targets.length - 1;
     return saved(
       others > 0
-        ? `Consulta e ${others === 1 ? "a próxima atualizadas" : `as ${others} próximas atualizadas`}.`
-        : "Consulta atualizada.",
+        ? `Atendimento e ${others === 1 ? "o próximo atualizados" : `os ${others} próximos atualizados`}.`
+        : "Atendimento atualizado.",
     );
   }
 
@@ -367,12 +387,12 @@ async function clashMessage(
     )!;
     const a = instantToZoned(hit.starts_at, tz).time;
     const b = instantToZoned(hit.ends_at, tz).time;
-    return `Este horário bate com outra consulta (${a}–${b}). Toque de novo para marcar mesmo assim.`;
+    return `Este horário bate com outro atendimento (${a}–${b}). Toque de novo para marcar mesmo assim.`;
   }
   const shown = clashes.slice(0, 3).map((i) => formatDayLabel(targets[i]!.date));
   const more = clashes.length > 3 ? ` e mais ${clashes.length - 3}` : "";
   const what = clashes.length === 1 ? "1 data bate" : `${clashes.length} datas batem`;
-  return `${what} com outra consulta (${shown.join("; ")}${more}). Toque de novo para salvar mesmo assim.`;
+  return `${what} com outro atendimento (${shown.join("; ")}${more}). Toque de novo para salvar mesmo assim.`;
 }
 
 /**
@@ -415,7 +435,10 @@ export async function repeatAppointment(_prev: FormState, formData: FormData): P
       .maybeSingle();
     const used = pkg?.appointments.filter((a) => a.status !== "cancelled").length ?? 0;
     if (!pkg || pkg.cancelled_at || used >= pkg.sessions_total) {
-      return { error: "O pacote desta consulta já usou todos os encontros. Marque pela agenda com um pacote novo." };
+      return {
+        error:
+          "O pacote deste atendimento já usou todos os encontros. Aumente os encontros do pacote ou marque pela agenda com um pacote novo.",
+      };
     }
   }
 
@@ -520,7 +543,7 @@ export async function deleteAppointment(_prev: FormState, formData: FormData): P
     .eq("status", "cancelled")
     .select("id");
   if (error) return dbErrorState(error, "deleteAppointment");
-  if (!data.length) return { error: "Cancele a consulta antes de apagar." };
+  if (!data.length) return { error: "Cancele o atendimento antes de apagar." };
   revalidate();
   redirect(/^\d{4}-\d{2}-\d{2}$/.test(back) ? `/agenda?dia=${back}&aviso=apagada` : "/agenda?aviso=apagada");
 }

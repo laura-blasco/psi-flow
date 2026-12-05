@@ -157,7 +157,7 @@ export async function cancelPackage(_prev: FormState, formData: FormData): Promi
   if (error) return dbErrorState(error, "cancelPackage");
   if (!data.length) return NOT_FOUND_STATE;
   revalidate();
-  return saved("Pacote cancelado. As consultas agendadas dele foram canceladas.");
+  return saved("Pacote cancelado. Os atendimentos agendados dele foram cancelados.");
 }
 
 /** Apaga de vez: o banco só deixa se o pacote não tem nenhum encontro. */

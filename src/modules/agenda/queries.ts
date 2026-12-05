@@ -5,6 +5,8 @@ import type { requireWorkspace } from "@/lib/auth/current-workspace";
 import { packageUsage, type MeetingStatus } from "@/modules/servicos/cobranca";
 
 import type { FormOptions, PackageOption } from "./appointment-form";
+import { groupByDay, occupiesAgenda } from "./calendario";
+import { addMonths, startOfMonth, startOfWeek, zonedToInstant, type LocalDate } from "./time";
 
 type Ctx = Awaited<ReturnType<typeof requireWorkspace>>;
 
@@ -34,7 +36,7 @@ export async function loadFormOptions({ supabase }: Ctx): Promise<FormOptions & 
       .limit(300),
     supabase
       .from("packages")
-      .select("id, name, patient_id, title, service_id, kind, sessions_total, appointments(status)")
+      .select("id, name, patient_id, title, service_id, kind, sessions_total, price_cents, appointments(status)")
       .is("cancelled_at", null)
       .order("sold_at", { ascending: false })
       .limit(300),
@@ -56,6 +58,7 @@ export async function loadFormOptions({ supabase }: Ctx): Promise<FormOptions & 
       kind: p.kind,
       total: usage.total,
       used: usage.used,
+      priceCents: p.price_cents,
     });
   }
 
@@ -99,3 +102,27 @@ export async function loadFormOptions({ supabase }: Ctx): Promise<FormOptions & 
 }
 
 export type LastUsed = { serviceId: string | null; officeId: string | null; channelId: string | null };
+
+/**
+ * Atendimentos que ocupam a agenda por dia (fuso do espaço), para o calendário
+ * da marcação: do mês da data até `months` meses depois.
+ */
+export async function loadDayCounts(
+  { supabase, workspace }: Ctx,
+  day: LocalDate,
+  months = 4,
+): Promise<Record<LocalDate, number>> {
+  const tz = workspace.timezone;
+  const from = zonedToInstant(startOfWeek(startOfMonth(day)), "00:00", tz);
+  const to = zonedToInstant(addMonths(startOfMonth(day), months), "00:00", tz);
+  const { data } = await supabase
+    .from("appointments")
+    .select("starts_at, status, kind")
+    .neq("status", "cancelled")
+    .gte("starts_at", from.toISOString())
+    .lt("starts_at", to.toISOString())
+    .limit(2000);
+  const counts: Record<LocalDate, number> = {};
+  for (const [d, rows] of groupByDay((data ?? []).filter(occupiesAgenda), tz)) counts[d] = rows.length;
+  return counts;
+}

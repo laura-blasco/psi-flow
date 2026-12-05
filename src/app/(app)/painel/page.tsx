@@ -32,7 +32,7 @@ const FIRST_STEPS = [
     key: "appointments",
     href: "/agenda/nova",
     icon: CalendarPlus,
-    title: "Marque a primeira consulta",
+    title: "Marque o primeiro atendimento",
     text: "Avulsa ou vinculada a um paciente, em poucos toques.",
   },
 ] as const;
@@ -94,7 +94,7 @@ export default async function PainelPage() {
         <section aria-labelledby="hoje" className="space-y-3 lg:col-span-7">
           <div className="flex items-center justify-between gap-3">
             <h2 id="hoje" className="text-lg font-bold">
-              Hoje{active.length ? `: ${active.length} ${active.length === 1 ? "consulta" : "consultas"}` : ""}
+              Hoje{active.length ? `: ${active.length} ${active.length === 1 ? "atendimento" : "atendimentos"}` : ""}
             </h2>
             <Link
               href={`/agenda?dia=${today}`}
@@ -103,7 +103,7 @@ export default async function PainelPage() {
               Agenda <ChevronRight aria-hidden className="size-4" />
             </Link>
           </div>
-          <DayList rows={todayRows} timeZone={tz} day={today} emptyText="Nenhuma consulta hoje. Aproveite!" />
+          <DayList rows={todayRows} timeZone={tz} day={today} emptyText="Nenhum atendimento hoje. Aproveite!" />
         </section>
 
         <div className="space-y-6 lg:col-span-5">
@@ -117,7 +117,7 @@ export default async function PainelPage() {
                 </dd>
                 {pending.overdueCount > 0 && (
                   <dd className="text-xs text-ink-muted">
-                    {pending.overdueCount} {pending.overdueCount === 1 ? "consulta" : "consultas"}
+                    {pending.overdueCount} {pending.overdueCount === 1 ? "atendimento" : "atendimentos"}
                   </dd>
                 )}
               </div>
@@ -127,7 +127,7 @@ export default async function PainelPage() {
               </div>
             </dl>
             <p className="text-xs text-ink-muted">
-              Valores líquidos, já sem as taxas dos canais. Marque “Paga” na consulta quando o dinheiro entrar.
+              Valores líquidos, já sem as taxas dos canais. Marque “Pago” no atendimento quando o dinheiro entrar.
             </p>
             <Link
               href="/financeiro"

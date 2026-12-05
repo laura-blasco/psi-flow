@@ -47,7 +47,7 @@ export function DayList({
   busy = [],
   timeZone,
   day,
-  emptyText = "Nenhuma consulta neste dia. Toque em + para marcar.",
+  emptyText = "Nenhum atendimento neste dia.",
 }: {
   rows: AgendaRow[];
   busy?: BusyBlock[];
@@ -99,7 +99,7 @@ export function DayList({
                     item.row.status === "cancelled" && "line-through decoration-ink-muted",
                   )}
                 >
-                  {item.row.patient?.full_name ?? item.row.title ?? "Consulta"}
+                  {item.row.patient?.full_name ?? item.row.title ?? "Atendimento"}
                   {item.row.kind === "room_rental" ? (
                     <span className="ml-2 text-xs font-medium text-ink-muted">sublocação</span>
                   ) : (
@@ -124,7 +124,7 @@ export function DayList({
                     <span className="font-semibold text-ink">Pacote</span>
                   ) : (
                     <span className="inline-flex items-center gap-1 font-semibold text-ink">
-                      {item.row.paid_at && <CircleDollarSign aria-label="Paga" className="size-3.5 text-positive" />}
+                      {item.row.paid_at && <CircleDollarSign aria-label="Pago" className="size-3.5 text-positive" />}
                       {formatBRL(cents(item.row.price_cents))}
                     </span>
                   )}
@@ -136,7 +136,7 @@ export function DayList({
                 </span>
                 <Link
                   href={`/agenda/${item.row.id}?dia=${day}`}
-                  aria-label="Editar consulta"
+                  aria-label="Editar atendimento"
                   className="-mr-2 flex size-11 items-center justify-center rounded-xl text-ink-muted hover:text-ink"
                 >
                   <Pencil aria-hidden className="size-4" />

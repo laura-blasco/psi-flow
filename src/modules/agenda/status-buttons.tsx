@@ -32,8 +32,8 @@ function Chip({ active, label, children }: { active: boolean; label: string; chi
 }
 
 /**
- * Ações de um toque na consulta. Tocar de novo no status ativo volta para
- * "agendada" (desfazer sem menu).
+ * Ações de um toque no atendimento. Tocar de novo no status ativo volta para
+ * "agendado" (desfazer sem menu).
  */
 export function StatusButtons({
   id,
@@ -46,7 +46,7 @@ export function StatusButtons({
   status: AppointmentStatus;
   paid: boolean;
   compact?: boolean;
-  /** Consulta de pacote não tem "Paga": o pagamento é do pacote. */
+  /** Atendimento de pacote não tem "Pago": o pagamento é do pacote. */
   payable?: boolean;
 }) {
   const statusForm = (target: AppointmentStatus, label: string, Icon: typeof Check) => {
@@ -65,19 +65,19 @@ export function StatusButtons({
 
   return (
     <div className="flex flex-wrap gap-2">
-      {statusForm("done", "Realizada", Check)}
+      {statusForm("done", "Realizado", Check)}
       {statusForm("no_show", "Falta", UserX)}
       {payable && (
         <form action={setAppointmentPaid}>
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="paid" value={paid ? "false" : "true"} />
-          <Chip active={paid} label={paid ? "Desfazer: paga" : "Marcar como paga"}>
+          <Chip active={paid} label={paid ? "Desfazer: pago" : "Marcar como pago"}>
             <CircleDollarSign aria-hidden className="size-4" />
-            Paga
+            Pago
           </Chip>
         </form>
       )}
-      {!compact && statusForm("cancelled", "Cancelada", Ban)}
+      {!compact && statusForm("cancelled", "Cancelado", Ban)}
     </div>
   );
 }

@@ -47,7 +47,7 @@ describe("datas da série", () => {
     expect(describeRecurrence("2026-12-08", "14:00", 1)).toBe("Toda terça às 14:00");
     expect(describeRecurrence("2026-12-12", "09:00", 1)).toBe("Todo sábado às 09:00");
     expect(describeRecurrence("2026-12-08", "14:00", 2)).toBe("A cada 2 semanas, terça às 14:00");
-    expect(summarizeDates(["2026-12-08", "2026-12-15"])).toBe("2 consultas, até ter, 15 de dez");
+    expect(summarizeDates(["2026-12-08", "2026-12-15"])).toBe("2 atendimentos, até ter, 15 de dez");
   });
 
   it("mantém a hora local mesmo atravessando mudança de fuso", () => {

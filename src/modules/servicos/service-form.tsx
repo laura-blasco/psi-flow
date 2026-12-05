@@ -132,11 +132,11 @@ export function ServiceForm({
         {pricing === "package" &&
           `O pacote entra no financeiro uma vez, na venda, com o valor fechado${
             perMeeting !== null ? ` (cerca de ${formatBRL(cents(perMeeting))} por encontro)` : ""
-          }. As consultas do pacote só descontam encontros.`}
+          }. Os atendimentos do pacote só descontam encontros.`}
         {pricing === "per_session" &&
           (kind === "room_rental"
             ? "Valor fixo por período sublocado (turno, manhã, dia)."
-            : "Valor fixo por consulta, sugerido ao marcar.")}
+            : "Valor fixo por atendimento, sugerido ao marcar.")}
       </p>
       <SubmitButton className="w-full sm:w-auto">{service ? "Salvar serviço" : "Adicionar serviço"}</SubmitButton>
     </ActionForm>
