@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Calculator, ChevronRight, ListOrdered, Package } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Calculator, ChevronRight, ListOrdered, Package, PiggyBank } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -104,6 +104,20 @@ export default async function FinanceiroPage({ searchParams }: PageProps<"/finan
                 <span className="block font-semibold">Simulador de hora clínica</span>
                 <span className="block text-sm text-ink-muted">
                   Quanto cobrar por sessão para pagar esses custos e chegar na sua meta.
+                </span>
+              </span>
+              <ChevronRight aria-hidden className="size-5 text-ink-muted" />
+            </Card>
+          </Link>
+          <Link href="/financeiro/planejar" className="block rounded-card">
+            <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                <PiggyBank aria-hidden className="size-5" />
+              </span>
+              <span className="flex-1 space-y-1">
+                <span className="block font-semibold">Planejar um investimento</span>
+                <span className="block text-sm text-ink-muted">
+                  Testes, curso ou equipamento: em quanto tempo se paga e quanto reajustar.
                 </span>
               </span>
               <ChevronRight aria-hidden className="size-5 text-ink-muted" />
