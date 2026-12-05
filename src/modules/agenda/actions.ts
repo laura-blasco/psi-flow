@@ -201,6 +201,13 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
     if (error) return dbErrorState(error, "saveAppointment");
     createdPatientId = patient.id;
   }
+  // O RLS só deixa apagar paciente arquivada: arquiva e então apaga.
+  const undoNewPatient = async () => {
+    if (!createdPatientId) return;
+    const archivedAt = new Date().toISOString();
+    await supabase.from("patients").update({ archived_at: archivedAt }).eq("id", createdPatientId);
+    await supabase.from("patients").delete().eq("id", createdPatientId);
+  };
 
   // Pacote novo (serviço de pacote, sem escolher um existente): uma entrada só no
   // financeiro, com o valor digitado (ou o do serviço) e as condições do canal.
@@ -225,7 +232,7 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
       .select("id")
       .single();
     if (error) {
-      if (createdPatientId) await supabase.from("patients").delete().eq("id", createdPatientId);
+      await undoNewPatient();
       return dbErrorState(error, "saveAppointment");
     }
     packageId = pkg.id;
@@ -235,7 +242,7 @@ export async function saveAppointment(_prev: FormState, formData: FormData): Pro
   const undoPatient = async () => {
     // O pacote recém-criado não tem encontros: o banco deixa apagar.
     if (createdPackageId) await supabase.from("packages").delete().eq("id", createdPackageId);
-    if (createdPatientId) await supabase.from("patients").delete().eq("id", createdPatientId);
+    await undoNewPatient();
   };
 
   const fields = {
