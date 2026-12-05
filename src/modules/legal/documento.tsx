@@ -60,7 +60,7 @@ export function Documento({
 
       <nav aria-label="Nesta página">
         <Card>
-          <h2 className="mb-2 text-sm font-semibold tracking-wider text-ink-muted uppercase">Nesta página</h2>
+          <h2 className="mb-2 text-sm font-semibold text-ink-muted">Nesta página</h2>
           <ol className="grid gap-x-6 sm:grid-cols-2">
             {indice.map((s, i) => (
               <li key={s.id}>

@@ -43,7 +43,7 @@ const AVISOS = {
 };
 
 const navButton =
-  "flex size-11 items-center justify-center rounded-xl bg-surface text-ink shadow-raised-sm active:shadow-inset";
+  "flex size-11 items-center justify-center rounded-xl border border-hairline bg-surface text-ink shadow-raised-sm transition-colors hover:bg-surface-raised hover:text-brand";
 
 export default async function AgendaPage({ searchParams }: PageProps<"/agenda">) {
   const params = await searchParams;
@@ -140,7 +140,9 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                 aria-label={`${formatDayLabel(d)}, ${count} ${count === 1 ? "consulta" : "consultas"}`}
                 className={cn(
                   "flex min-h-16 flex-col items-center justify-center rounded-xl text-xs transition-all",
-                  selected ? "bg-brand text-on-brand shadow-inset" : "bg-surface text-ink shadow-raised-sm",
+                  selected
+                    ? "bg-brand text-on-brand shadow-brand"
+                    : "border border-hairline bg-surface text-ink shadow-raised-sm hover:bg-surface-raised",
                   d === today && !selected && "ring-2 ring-brand/40",
                 )}
               >
@@ -148,8 +150,22 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                   {weekdayShort(d)}
                 </span>
                 <span className="text-lg leading-tight font-bold tabular-nums">{Number(d.slice(8))}</span>
-                <span aria-hidden className="h-3 text-[10px] leading-3 font-semibold">
-                  {count > 0 ? count : ""}
+                {/* Até 3 consultas, um pontinho cada (lê-se de relance); acima disso, o número. */}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex h-3 items-center gap-0.5 text-[10px] leading-3 font-bold",
+                    selected ? "text-on-brand" : "text-brand",
+                  )}
+                >
+                  {count > 3
+                    ? count
+                    : Array.from({ length: count }, (_, i) => (
+                        <span
+                          key={i}
+                          className={cn("size-1 rounded-full", selected ? "bg-on-brand/85" : "bg-brand/70")}
+                        />
+                      ))}
                 </span>
               </Link>
             );
@@ -164,7 +180,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
           </h2>
           <Link
             href={`/agenda/nova?dia=${day}`}
-            className="hidden min-h-11 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-on-brand shadow-raised-sm hover:bg-brand-strong sm:inline-flex"
+            className="hidden min-h-11 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-on-brand shadow-brand hover:bg-brand-strong lg:inline-flex"
           >
             <Plus aria-hidden className="size-4" /> Nova consulta
           </Link>
@@ -188,15 +204,6 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
           ["H", "hoje"],
         ]}
       />
-
-      {/* Botão de ação rápida no celular, acima da barra inferior. */}
-      <Link
-        href={`/agenda/nova?dia=${day}`}
-        aria-label="Nova consulta"
-        className="fixed right-5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex size-14 items-center justify-center rounded-full bg-brand text-on-brand shadow-raised hover:bg-brand-strong sm:hidden"
-      >
-        <Plus aria-hidden className="size-6" />
-      </Link>
     </div>
   );
 }

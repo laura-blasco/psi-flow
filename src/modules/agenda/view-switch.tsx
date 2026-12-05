@@ -26,7 +26,10 @@ export function ViewSwitch({ view, day }: { view: AgendaView; day: string }) {
   ] as const;
 
   return (
-    <nav aria-label="Visão da agenda" className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1 shadow-inset">
+    <nav
+      aria-label="Visão da agenda"
+      className="grid grid-cols-2 gap-1 rounded-2xl bg-surface-sunken p-1 ring-1 ring-hairline ring-inset"
+    >
       {items.map(({ value, label, Icon }) => (
         <Link
           key={value}
@@ -35,7 +38,7 @@ export function ViewSwitch({ view, day }: { view: AgendaView; day: string }) {
           replace
           className={cn(
             "flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all",
-            view === value ? "bg-brand text-on-brand shadow-raised-sm" : "text-ink-muted hover:text-ink",
+            view === value ? "bg-surface-raised text-brand shadow-raised-sm" : "text-ink-muted hover:text-ink",
           )}
         >
           <Icon aria-hidden className="size-4" />

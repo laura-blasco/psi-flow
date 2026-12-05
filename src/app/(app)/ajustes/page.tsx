@@ -1,11 +1,13 @@
-import { Building2, CalendarSync, ChevronRight, HandCoins, Stethoscope } from "lucide-react";
+import { Building2, CalendarSync, ChevronRight, HandCoins, LogOut, Stethoscope } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { requireWorkspace } from "@/lib/auth/current-workspace";
 import { calendarEnv } from "@/lib/env-server";
 import { formatBRL } from "@/lib/format/money";
+import { signOut } from "@/modules/auth/actions";
 import { totalMonthlyCents } from "@/modules/consultorios/costs";
+import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { PageHeader } from "@/ui/page-header";
 
@@ -67,8 +69,8 @@ export default async function AjustesPage() {
         {items.map(({ href, icon: Icon, title, detail }) => (
           <li key={href}>
             <Link href={href} className="block rounded-card focus-visible:outline-offset-4">
-              <Card className="flex items-center gap-4 transition-shadow hover:shadow-raised-sm">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface text-brand shadow-raised-sm">
+              <Card className="flex items-center gap-4">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
                   <Icon aria-hidden className="size-5" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -81,6 +83,31 @@ export default async function AjustesPage() {
           </li>
         ))}
       </ul>
+
+      {/* No celular, Ajustes abre pelo avatar do topo; sair da conta fica aqui. */}
+      <section aria-labelledby="titulo-conta" className="space-y-3">
+        <h2 id="titulo-conta" className="text-base font-bold">
+          Sua conta
+        </h2>
+        <Card className="flex flex-wrap items-center gap-4">
+          <span
+            aria-hidden
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-peach to-blush text-sm font-bold text-brand-strong"
+          >
+            {user.name.trim().charAt(0).toUpperCase() || "S"}
+          </span>
+          <span className="min-w-0 flex-1 basis-48">
+            <span className="block truncate font-semibold">{user.name}</span>
+            {user.email && <span className="block truncate text-sm text-ink-muted">{user.email}</span>}
+          </span>
+          <form action={signOut} className="w-full sm:w-auto">
+            <Button type="submit" variant="soft" className="w-full">
+              <LogOut aria-hidden className="size-4" />
+              Sair da conta
+            </Button>
+          </form>
+        </Card>
+      </section>
     </div>
   );
 }

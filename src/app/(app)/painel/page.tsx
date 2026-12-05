@@ -86,10 +86,8 @@ export default async function PainelPage() {
   return (
     <div className="space-y-6 sm:space-y-8">
       <div>
-        <p className="text-xs font-semibold tracking-wider text-brand uppercase">
-          Painel do dia · {formatDayLabel(today)}
-        </p>
-        <h1 className="text-2xl font-bold tracking-tight">Olá, {firstName}</h1>
+        <p className="text-sm font-medium text-ink-muted first-letter:uppercase">{formatDayLabel(today)}</p>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight sm:text-3xl">Olá, {firstName}</h1>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
@@ -110,7 +108,7 @@ export default async function PainelPage() {
 
         <div className="space-y-6 lg:col-span-5">
           <Card className="space-y-3">
-            <h2 className="text-xs font-semibold tracking-wider text-brand uppercase">A receber</h2>
+            <h2 className="text-base font-bold text-ink">A receber</h2>
             <dl className="grid grid-cols-2 gap-4">
               <div>
                 <dt className="text-xs text-ink-muted">Em atraso</dt>

@@ -9,7 +9,7 @@ import { formatDayLabel, instantToZoned, monthGrid, sameMonth, type LocalDate } 
 const WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
 
 /** Fundo do dia conforme a carga (acentos decorativos; o texto continua em tinta). */
-const loadTone = ["bg-surface", "bg-surface", "bg-peach/45", "bg-blush/70"] as const;
+const loadTone = ["bg-surface-sunken/70", "bg-surface-sunken/70", "bg-peach/45", "bg-blush/70"] as const;
 
 /**
  * Calendário do mês: segunda a domingo, com a quantidade de consultas de cada
@@ -37,7 +37,7 @@ export function MonthCalendar({
   );
 
   return (
-    <div className="rounded-3xl bg-surface-raised/70 p-2 shadow-raised-sm sm:p-3">
+    <div className="rounded-3xl border border-hairline bg-surface p-2 shadow-raised sm:p-3">
       <div aria-hidden className="mb-1 grid grid-cols-7 gap-1 sm:gap-2">
         {WEEKDAYS.map((w) => (
           <span key={w} className="py-1 text-center text-xs font-semibold text-ink-muted">
@@ -63,9 +63,9 @@ export function MonthCalendar({
               className={cn(
                 "flex min-h-14 flex-col items-center gap-0.5 rounded-xl p-1 transition-all sm:min-h-24 sm:items-stretch sm:p-2",
                 selected
-                  ? "bg-brand text-on-brand shadow-inset"
+                  ? "bg-brand text-on-brand shadow-brand"
                   : inMonth
-                    ? `${loadTone[dayLoad(count, busiest)]} shadow-raised-sm`
+                    ? `${loadTone[dayLoad(count, busiest)]} hover:bg-brand-soft`
                     : "bg-transparent text-ink-muted",
                 isToday && !selected && "ring-2 ring-brand/50",
               )}
